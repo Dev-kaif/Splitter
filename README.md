@@ -1,83 +1,179 @@
-# Hearth — Shared Bill Splitter
+# Hearth
 
-A TypeScript pnpm workspace with an Express 5 API on Node.js, MongoDB with Mongoose, and a React/Vite frontend. API routes remain under `/api`; the Vite proxy forwards them to port 8787. Authentication uses Better Auth with its MongoDB adapter.
+Hearth is a household bill tracker for the person who collects payments. Create a bill in rupees, split it among the people who share it, and see what each person still owes. You record payments after they happen outside Hearth. Household members are entries in your ledger and do not need accounts.
 
-## Setup
+- **Home** shows what you’ve collected, who still owes money, and recent bills and payments. Mark a person’s outstanding shares paid together, or undo a recorded payment.
+- **Bills** lets you search by title, filter by payment status, and see every share. Split a bill among everyone or choose the members yourself.
+- **People** lets you add, search, rename, and archive members. Each person’s history shows their shares and lifetime totals.
+- **Households** are private to the account that creates them. You can switch between households, and Hearth remembers your selection in the browser.
 
-Use Node.js 22.13+ and pnpm. MongoDB must be a replica set (MongoDB Atlas also works), because bill creation and payments use transactions.
+```text
+Create a household and add Asha, Ben, and Riya in that order.
+Add a ₹1,000.00 electricity bill and split it among all three.
+Hearth assigns ₹333.34 to Asha and ₹333.33 each to Ben and Riya.
+Record Asha’s payment. Home now shows ₹666.66 still to collect.
+```
 
-For a local MongoDB instance:
+## Contents
+
+- [Run locally](#run-locally)
+- [How the ledger works](#how-the-ledger-works)
+- [Architecture](#architecture)
+- [Data and transaction decisions](#data-and-transaction-decisions)
+- [Idempotency and Undo](#idempotency-and-undo)
+- [API routes](#api-routes)
+- [Development commands](#development-commands)
+- [Deployment](#deployment)
+
+## Run locally
+
+Use Node.js 24 or newer, pnpm 11, and a MongoDB replica set. The commands below use Docker to start a local MongoDB 8 replica set. You can also use an existing replica set or MongoDB Atlas and supply its connection string.
+
+Clone the project and install dependencies from the workspace root.
+
+```bash
+git clone https://github.com/Dev-kaif/Splitter.git
+cd Splitter
+pnpm install --frozen-lockfile
+```
+
+Start MongoDB and initialize the replica set once.
 
 ```bash
 docker run -d --name hearth-mongo -p 127.0.0.1:27017:27017 mongo:8 --replSet rs0 --bind_ip_all
-docker exec hearth-mongo mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+docker exec hearth-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+docker exec hearth-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary'
 ```
 
-Wait until `docker exec hearth-mongo mongosh --eval 'db.hello().isWritablePrimary'` returns true, then:
+If the container is still starting when you initialize it, wait and retry the initialization command. Once initialized, repeat only the last command until it prints `true`. On later runs, start the existing container with `docker start hearth-mongo`.
+
+Copy the environment template and generate a secret for Better Auth.
 
 ```bash
 cp api/.env.example api/.env
-# Set BETTER_AUTH_SECRET to a random secret of at least 32 characters.
-pnpm install
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Paste the generated value into `BETTER_AUTH_SECRET` in `api/.env`. The other template values work with the local replica set above. Start the API and the web app together.
+
+```bash
 pnpm dev
 ```
 
-Open http://localhost:5173. Vite uses this fixed port so it matches the configured auth origin; if the port is occupied, stop the other dev server before restarting. The API listens on http://localhost:8787 and `/api/health` returns `{ "status": "ok" }`. Sign up in the web app before creating homes. Environment settings are documented in `api/.env.example`. For production, set the public API URL, frontend origin, database connection and secret explicitly. Serve the web app and proxy `/api` to the Node server on the same origin.
+Open [http://localhost:5173](http://localhost:5173) and create an account. The app walks you through creating your first household. You can check whether the API started at [http://localhost:8787/api/health](http://localhost:8787/api/health), which returns `{"status":"ok"}` without a session.
 
-## Commands
+| API variable         | What it controls                                          | Local value                                 |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------- |
+| `MONGODB_URI`        | Required connection string for the replica set            | `mongodb://127.0.0.1:27017/?replicaSet=rs0` |
+| `MONGODB_DB`         | Database used by the ledger and Better Auth               | `hearth`                                    |
+| `BETTER_AUTH_SECRET` | Required secret of at least 32 characters                 | Generate it with the command above          |
+| `BETTER_AUTH_URL`    | Base URL for Better Auth                                  | `http://localhost:8787`                     |
+| `FRONTEND_URL`       | Browser origin trusted by Better Auth and allowed by CORS | `http://localhost:5173`                     |
+| `PORT`               | Express listen port                                       | `8787`                                      |
 
-```bash
-pnpm test         # API tests against an isolated MongoDB replica set
-pnpm format       # Format source files with Prettier
-pnpm check        # Check Prettier formatting and run Biome lint
-pnpm check:fix    # Format with Prettier and apply Biome lint fixes
-pnpm typecheck    # API and frontend TypeScript
-pnpm build        # Compile API and build frontend
-pnpm --filter bill-splitter-api start # Run the compiled Node API
+Vite uses a fixed port of `5173` and proxies `/api` to port `8787`. If you change the API port, update the proxy in [`web/vite.config.ts`](web/vite.config.ts). If login reports an invalid origin, use the exact frontend URL configured in `FRONTEND_URL`, including the hostname, scheme and port.
+
+## How the ledger works
+
+| Screen                        | What you can do                                                                                                                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Landing, signup and login** | Create an email and password account, sign in, or continue to the dashboard when already signed in.                                                                                                                                                                 |
+| **Household setup**           | Name a household, add the people you split bills with, then create your first bill. The sidebar or mobile menu lets you create and switch households.                                                                                                               |
+| **Home**                      | See collected and outstanding totals, collection progress, and the number of people who owe money. Open a member’s payment action directly from the list, sorted by amount. Recent activity shows new bills and recorded payments, with Undo for eligible payments. |
+| **Bills**                     | Search by title, switch between All, Pending and Settled, and browse bills grouped by month. Select shares with the same payment status to mark them paid or undo their payments. Select all uses the status of your current selection.                             |
+| **Add bill**                  | Enter a title and rupee amount, then choose Everyone or search for specific members. The preview shows each share, including uneven paise splits.                                                                                                                   |
+| **People**                    | Add one name or paste multiple names separated by commas. Search by name or filter by who owes money. Select a member to see only the bills they share. Rename members or archive them after confirmation to exclude them from future bills and keep their history. |
+
+Bills and People search the data already loaded for the selected household. Results update 320 ms after typing stops. On narrow screens, the sidebar becomes a drawer and bill details open in a full screen sheet. Lists show loading placeholders, and motion respects the device’s reduced motion setting.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["React app"] --> API["Express API under /api"]
+    API --> Auth["Better Auth"]
+    API --> Ledger["Ledger routes and Mongoose models"]
+    Auth --> Mongo[("MongoDB replica set")]
+    Ledger --> Mongo
 ```
 
-Tests download a MongoDB binary on first use through `mongodb-memory-server`; they require network access for that initial download. Tests set the database environment before loading the shared connection and sign in through Better Auth. They use real sessions without an authentication bypass.
+The browser uses relative `/api` URLs. In development Vite proxies those requests to Express. In production your web host forwards the same paths to the Node service, so the browser can use the app and API on one origin. The [backend README](api/README.md) covers API-only setup, request bodies, and transaction internals.
 
-## Structure
+| Area                         | Where to look                                                                                                                                                                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Routing and server state** | [`web/src/routes/`](web/src/routes) contains TanStack Router routes. [`web/src/hooks/`](web/src/hooks) holds TanStack Query hooks for loading data, invalidating it after writes, and handling payments.                                                        |
+| **UI**                       | [`web/src/components/`](web/src/components) contains pages, dialogs, and shadcn/ui components backed by Radix. Tailwind CSS and the app styles handle layout and motion. Sonner shows feedback and payment Undo actions.                                        |
+| **Browser state**            | [`HouseholdContext.tsx`](web/src/components/HouseholdContext.tsx) stores the selected household ID in localStorage and checks that it still belongs to the signed-in account. Ledger data stays in the in-memory query cache, which is cleared on sign out.     |
+| **HTTP and auth**            | [`api/src/index.ts`](api/src/index.ts) sets up Express, CORS, auth and error handling. [`api/src/routes/`](api/src/routes) contains the resource routes. Better Auth handles sessions with its native MongoDB adapter.                                          |
+| **Persistence**              | [`api/src/db.ts`](api/src/db.ts) provides the shared MongoDB connection and transaction options. [`api/src/models/`](api/src/models) contains Mongoose schemas. [`api/src/utils/`](api/src/utils) contains validation, split math, idempotency, and migrations. |
+| **Tests**                    | [`api/test/`](api/test) exercises the real Express routes and Mongoose models against an isolated replica set, including concurrent writes, retries and Undo.                                                                                                   |
 
-- `api/src/server.ts`: Node startup, database connection and shutdown.
-- `api/src/index.ts`: Express app, route mounting and JSON error handling.
-- `api/src/routes/`: Auth, homes, members, bills, payments and balances.
-- `api/src/middleware/`: Session authorization.
-- `api/src/utils/`: Authentication configuration, validation and response helpers.
-- `api/src/db.ts`: Shared Mongoose connection and native MongoDB client for Better Auth.
-- `api/src/models/`: Explicit Mongoose schemas and models for homes, embedded members, bills, embedded shares and payment keys.
-- `api/src/types.ts`: TypeScript document types. Routes import models directly and export plain Express routers.
-- `api/test/`: Endpoint tests and isolated MongoDB/Node test setup.
-- `web/`: React application; its existing API contract is preserved.
+## Data and transaction decisions
 
-## API
+**Money uses integer paise.** The browser parses rupee input to paise and the API validates the result as a positive safe integer. The API owns the split calculation. It divides the paise evenly, then gives one extra paisa to each of the first members in household insertion order until the remainder is exhausted. Selected members keep that order even if the request lists them differently. Zero-paise shares count as settled without a payment.
 
-All application routes require a session. A home belongs to its authenticated creator; inaccessible homes and shares return 404.
+**Members and shares are embedded.** A home stores its members in order. A bill stores the shares that were created for it, including each member’s ID and name at the time. Renaming a member updates their current display name without changing the original split. Archiving excludes the member from future bills and preserves existing shares, including outstanding ones. Duplicate names are checked case-insensitively after trimming. The household and bill documents are subject to MongoDB’s document size limit.
 
-| Method    | Path                                     | Behavior                             |
-| --------- | ---------------------------------------- | ------------------------------------ |
-| GET       | `/api/health`                            | Public health check                  |
-| GET, POST | `/api/auth/*`                            | Better Auth                          |
-| GET, POST | `/api/homes`                             | List or create homes                 |
-| GET       | `/api/homes/:homeId`                     | Home details and ordered members     |
-| POST      | `/api/homes/:homeId/members`             | Add a member                         |
-| GET, POST | `/api/homes/:homeId/bills`               | List or create bills and shares      |
-| POST      | `/api/bills/:billId/shares/:shareId/pay` | Pay with an `Idempotency-Key` header |
-| GET       | `/api/homes/:homeId/balances`            | Ordered outstanding balances         |
+**Validation happens at the API and model layers.** Zod validates inputs such as names, bill amounts and selected member IDs. Mongoose enforces required fields, safe-integer amounts, unique IDs and positions within a home, and unique members and share IDs on a bill. A bill’s shares must add up to its total. Native database writes bypass Mongoose validation, which is why that distinction matters when writing a migration.
 
-All amounts use INR. Enter rupees in the app; the API stores positive safe integer paise (₹1 = 100 paise). Bill totals use `totalPaise`, shares use `amountPaise`, and balances use `outstandingPaise`. Remainder paise go to members in insertion order. A payment retry with the same key returns the original timestamp; another key for a paid share returns 409. Reusing a key for another share also returns 409. Errors return JSON with an `error` string.
+**Concurrent changes share a write boundary.** Creating a bill increments the household revision in the same transaction that inserts the bill. Member writes update that same household document, so concurrent bill creation and membership changes encounter a write conflict rather than silently splitting against a stale member list. Duplicate-name checks and member positions are evaluated inside those transactions.
 
-## Decisions
+**Ledger transactions use snapshot reads and majority write acknowledgment.** A batch validates its targets before writing and saves affected bills sequentially within one session. Payment changes, events and replay records commit together. The balances endpoint reads the household and its bills from one snapshot. Better Auth’s middleware supplies the session user ID, and ledger routes use it to scope household, bill, share and event access.
 
-1. Members are embedded in homes so a transaction can validate and save each member addition in insertion order. Shares are embedded in each bill so a complete split is inserted as one document. MongoDB's 16 MiB document limit bounds the size of each home and bill.
-2. Bill creation writes the home within a transaction, serializing it with concurrent member additions. Payments update the bill and reserve a globally unique payment key in one transaction. MongoDB retries write conflicts; its unique `_id` index prevents key reuse across shares.
-3. Express routes retain the original folder layout and frontend response shapes. Better Auth mounts before the JSON body parser, and authorization checks preserve owner isolation.
+**Startup handles data upgrades.** The API creates its collections and indexes before listening. It renames legacy MongoDB cents fields to paise without changing the stored numbers, attaches event IDs to older paid shares, and splits older grouped payment events so individual shares can be undone. The startup migrations do not import records from the former D1 database.
 
-This migration replaces the D1 schema and Workers runtime. Existing D1 data is not automatically imported; use a fresh MongoDB database or a separately planned data migration.
+## Idempotency and Undo
 
-## Mongoose schemas
+The **`Idempotency-Key`** header identifies one intended submission. It is required for single and batch payment requests and both Undo endpoints. Bill creation accepts it, and the browser sends one. When retrying an uncertain submission, send the same key with the same operation and JSON payload.
 
-Application writes use Mongoose models with required fields, defaults, length limits and safe integer paise validation. Embedded schemas preserve the existing member/share IDs. Home validation rejects duplicate member IDs or positions; bill validation requires unique shares and members, and a split that adds up to the bill total. A paid share must have a payment key. Indexes are declared on the home and bill schemas; payment keys retain MongoDB’s unique `_id` index.
+The API scopes the key to the signed-in user and stores a SHA-256 fingerprint of the operation and payload, the original JSON response, and a timestamp for expiry. The key reservation and the operation run in the same MongoDB transaction. Successful results stay available for at least 24 hours. A matching request replays the original response. Using the same key for a different request returns `422`.
 
-The models use the existing collection names and string IDs, so existing INR data does not need another migration. Better Auth manages its own collections through its MongoDB adapter using the same connection pool. Mongoose validation applies to model writes; direct database writes bypass it.
+That distinction matters after Undo. If a delayed retry of Mark paid arrives after the payment was undone, the API returns the original payment response without marking the share paid again. The browser keeps the submission key consistent across automatic retries and refreshes bill data after successful mutations.
+
+Undo targets a **payment event ID**. Batch payments record a parent event and an event for each changed share. The toast can undo the batch, while the Bills detail panel can undo specific selected shares. A repeated Undo has no additional effect, and an old event cannot undo a later payment for the same share. Batch Undo commits all selected events in one transaction. Batch payment and Undo responses report each covered share and a `changed` flag.
+
+Older single payments that were already undone before full response caching was added may return `409` on retry. The legacy record prevents the payment from being reapplied, but it has no original response to replay.
+
+## API routes
+
+Application routes require a Better Auth session. Missing sessions return `401`. A resource that is missing or belongs to another account returns `404` on owner-scoped requests. Ledger errors use a JSON `error` field.
+
+| Method    | Route                                    | Request or behavior                                                                |
+| --------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| GET       | `/api/health`                            | Public service health                                                              |
+| GET, POST | `/api/auth/*`                            | Better Auth endpoints                                                              |
+| GET       | `/api/homes`                             | List owned active households                                                       |
+| POST      | `/api/homes`                             | Create a household with `{ name }`                                                 |
+| GET       | `/api/homes/:homeId`                     | Get household details and members in insertion order                               |
+| POST      | `/api/homes/:homeId/members`             | Add a member with `{ name }`                                                       |
+| PATCH     | `/api/homes/:homeId/members/:memberId`   | Rename with `{ name }` or archive with `{ archive: true }`                         |
+| GET       | `/api/homes/:homeId/bills`               | List the household’s bills and shares                                              |
+| POST      | `/api/homes/:homeId/bills`               | Create a bill with `{ title, totalPaise, memberIds? }`                             |
+| POST      | `/api/bills/:billId/shares/:shareId/pay` | Record one share as paid                                                           |
+| POST      | `/api/shares/pay`                        | Record shares from an array of `{ billId, shareId }` targets                       |
+| POST      | `/api/shares/undo`                       | Reverse one event with `{ eventId }`                                               |
+| POST      | `/api/shares/undo-batch`                 | Reverse events together with `{ eventIds }`                                        |
+| GET       | `/api/homes/:homeId/balances`            | Get outstanding paise by member. The web app displays balances on Home and People. |
+
+## Development commands
+
+Run these from the workspace root.
+
+| Command          | What it does                                                  |
+| ---------------- | ------------------------------------------------------------- |
+| `pnpm dev`       | Start the API and web dev servers                             |
+| `pnpm check`     | Check Prettier formatting and run Biome lint                  |
+| `pnpm check:fix` | Format with Prettier and apply Biome fixes                    |
+| `pnpm format`    | Format source files and docs                                  |
+| `pnpm lint`      | Run Biome lint                                                |
+| `pnpm typecheck` | Check TypeScript in both packages                             |
+| `pnpm test`      | Run the API and ledger tests with Vitest                      |
+| `pnpm build`     | Build the API into `api/dist` and the web app into `web/dist` |
+
+The test runner starts a temporary MongoDB replica set and uses a real Better Auth session. Its first run may need network access to download the MongoDB binary.
+
+## Deployment
+
+Build from the workspace root with `pnpm build`. Run the API with `pnpm --filter bill-splitter-api start` and provide the environment variables listed above. Serve `web/dist` with a fallback to `index.html` for client routes. Forward `/api` to Express ahead of that fallback, including cookies and request headers. For a same-origin setup, set `BETTER_AUTH_URL` and `FRONTEND_URL` to the app’s public origin. Keep the MongoDB connection string and auth secret on the API host.
+
+For Cloudflare Pages, the repository includes an optional proxy in [`web/functions/api/[[path]].ts`](web/functions/api/%5B%5Bpath%5D%5D.ts). Set its runtime `API_ORIGIN` to the Express service’s HTTPS origin without a path. [`web/public/_routes.json`](web/public/_routes.json) limits function requests to `/api`, leaving the frontend assets on Pages.
