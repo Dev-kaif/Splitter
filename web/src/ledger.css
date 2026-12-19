@@ -7,7 +7,7 @@
   --ledger-muted: #5f6862;
   --ledger-primary: #2f5d4a;
   color: var(--ledger-text);
-  font-family: "Inter Variable", system-ui, sans-serif;
+  font-family: 'Inter Variable', system-ui, sans-serif;
 }
 .app-shell {
   background: var(--ledger-bg);
@@ -289,7 +289,7 @@
   border: 1px solid #e8e4da;
   border-radius: 999px;
 }
-.ledger-filters button[aria-pressed="true"] {
+.ledger-filters button[aria-pressed='true'] {
   background: #1e2a24;
   color: white;
 }
@@ -322,7 +322,7 @@
   margin-bottom: 12px;
   padding: 18px 24px;
 }
-.ledger-bill-row[aria-pressed="true"] {
+.ledger-bill-row[aria-pressed='true'] {
   border-color: #2f5d4a;
 }
 .ledger-onboarding-page {
@@ -1088,7 +1088,7 @@
   background: white;
   color: #1e2a24;
 }
-.ledger-house-suggestions > button[aria-pressed="true"] {
+.ledger-house-suggestions > button[aria-pressed='true'] {
   border-color: #2f5d4a;
   background: #e4f2e9;
   color: #1f5239;
@@ -1126,10 +1126,10 @@
   border-radius: 50%;
   background: #ded9cd;
 }
-.ledger-setup-progress li[aria-current="step"] {
+.ledger-setup-progress li[aria-current='step'] {
   color: #1e2a24;
 }
-.ledger-setup-progress li[aria-current="step"] > span {
+.ledger-setup-progress li[aria-current='step'] > span {
   background: #2f5d4a;
 }
 .ledger-card-link {
@@ -1208,7 +1208,7 @@
   background: white;
   color: #1e2a24;
 }
-.ledger-chips button[aria-pressed="true"] {
+.ledger-chips button[aria-pressed='true'] {
   background: #e4f2e9;
   color: #1f5239;
 }
@@ -1413,13 +1413,13 @@
 .ledger-add .ledger-preview strong {
   float: right;
 }
-.ledger-page input[type="checkbox"] {
+.ledger-page input[type='checkbox'] {
   inline-size: 18px;
   block-size: 18px;
   accent-color: #2f5d4a;
   flex: none;
 }
-.ledger-page .form-stack input:not([type="checkbox"]) {
+.ledger-page .form-stack input:not([type='checkbox']) {
   min-width: min(100%, 180px);
 }
 .ledger-page .ledger-bill-row small {
@@ -1556,7 +1556,7 @@
   font-size: 14px;
   font-weight: 650;
 }
-.bill-split-tabs button[aria-pressed="true"] {
+.bill-split-tabs button[aria-pressed='true'] {
   background: white;
   color: #1e2a24;
   box-shadow: 0 1px 3px rgb(30 42 36 / 12%);

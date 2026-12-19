@@ -139,9 +139,8 @@ it('splits old grouped payment events so each share can be undone independently'
   const groupEventId = crypto.randomUUID()
   const { BillModel } = await import('../src/models/bill.js')
   const { HomeModel } = await import('../src/models/home.js')
-  const { paymentEvents, splitGroupedPaymentEvents } = await import(
-    '../src/utils/payment-events.js'
-  )
+  const { paymentEvents, splitGroupedPaymentEvents } =
+    await import('../src/utils/payment-events.js')
   const paidAt = new Date().toISOString()
   await BillModel.updateOne(
     { _id: bill.body.id },

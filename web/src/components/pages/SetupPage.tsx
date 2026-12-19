@@ -160,11 +160,11 @@ export function SetupPage() {
     cleanNames.length > 0 && cleanNames.every((memberName) => memberName.length <= 100)
   const duplicateRename = Boolean(
     rename &&
-      household.members.some(
-        (member) =>
-          member.id !== rename.id &&
-          normalizeMemberName(member.name) === normalizeMemberName(rename.name),
-      ),
+    household.members.some(
+      (member) =>
+        member.id !== rename.id &&
+        normalizeMemberName(member.name) === normalizeMemberName(rename.name),
+    ),
   )
   const billsData = bills.data ?? []
   const members = household.members.map((member) => ({
@@ -181,15 +181,15 @@ export function SetupPage() {
     visibleMembers.find(({ member }) => member.id === selected) ?? visibleMembers[0]
   const selectedMemberHasBills = Boolean(
     selectedEntry &&
-      billsData.some((bill) =>
-        bill.shares.some((share) => share.memberId === selectedEntry.member.id),
-      ),
+    billsData.some((bill) =>
+      bill.shares.some((share) => share.memberId === selectedEntry.member.id),
+    ),
   )
   const hasBillsBeforeJoin = Boolean(
     selectedEntry?.member.joinedAt &&
-      billsData.some(
-        (bill) => new Date(bill.createdAt) < new Date(selectedEntry.member.joinedAt ?? ''),
-      ),
+    billsData.some(
+      (bill) => new Date(bill.createdAt) < new Date(selectedEntry.member.joinedAt ?? ''),
+    ),
   )
   const nameCounts = new Map<string, number>()
   for (const { member } of members) {

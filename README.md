@@ -28,8 +28,9 @@ Open http://localhost:5173. Vite uses this fixed port so it matches the configur
 
 ```bash
 pnpm test         # API tests against an isolated MongoDB replica set
-pnpm check        # Biome formatting, imports and lint
-pnpm check:fix    # Apply Biome fixes
+pnpm format       # Format source files with Prettier
+pnpm check        # Check Prettier formatting and run Biome lint
+pnpm check:fix    # Format with Prettier and apply Biome lint fixes
 pnpm typecheck    # API and frontend TypeScript
 pnpm build        # Compile API and build frontend
 pnpm --filter bill-splitter-api start # Run the compiled Node API

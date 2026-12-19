@@ -6,13 +6,15 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter bill-splitter-api test",
-    "check": "biome check .",
-    "check:fix": "biome check --write .",
-    "format": "biome format --write .",
+    "check": "pnpm format:check && biome lint .",
+    "check:fix": "pnpm format && biome lint --write .",
+    "format": "prettier --write api web package.json biome.json README.md",
+    "format:check": "prettier --check api web package.json biome.json README.md",
     "lint": "biome lint ."
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
-    "concurrently": "^10.0.6"
+    "concurrently": "^10.0.6",
+    "prettier": "^3.10.3"
   }
 }

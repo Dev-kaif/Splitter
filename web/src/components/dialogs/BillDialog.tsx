@@ -31,11 +31,11 @@ export function BillDialog({ onClose }: { onClose: () => void }) {
   )
   const valid = Boolean(
     homeId &&
-      title.trim() &&
-      title.trim().length <= 100 &&
-      count > 0 &&
-      total !== null &&
-      total > 0,
+    title.trim() &&
+    title.trim().length <= 100 &&
+    count > 0 &&
+    total !== null &&
+    total > 0,
   )
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
