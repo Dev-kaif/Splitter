@@ -7,6 +7,7 @@ export const memberSchema = new Schema<Member>(
     id: { type: String, required: true },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     position: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
+    joinedAt: String,
     archivedAt: { type: String, default: null },
   },
   { _id: false, id: false, strict: 'throw' },

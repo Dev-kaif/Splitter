@@ -36,6 +36,12 @@ router.post('/homes/:homeId/bills', async (req, res) => {
       }
 
       const activeMembers = home.members.filter((member) => member.archivedAt === null)
+      const selection = parsed.data.memberIds
+      const selected = selection ? new Set(selection) : undefined
+      const members = activeMembers.filter((member) => !selected || selected.has(member.id))
+      if (selection && members.length !== selection.length) {
+        throw new ApiError(422, 'Select distinct active members of this household')
+      }
       if (activeMembers.length === 0) {
         throw new ApiError(422, 'Add at least one active member before creating a bill')
       }
@@ -48,7 +54,7 @@ router.post('/homes/:homeId/bills', async (req, res) => {
         title,
         totalPaise,
         createdAt: new Date().toISOString(),
-        shares: createBillShares(activeMembers, totalPaise),
+        shares: createBillShares(members, totalPaise),
       }
 
       await new BillModel(bill).save({ session })

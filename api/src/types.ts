@@ -2,6 +2,7 @@ export type Member = {
   id: string
   name: string
   position: number
+  joinedAt?: string
   archivedAt: string | null
 }
 
@@ -22,6 +23,7 @@ export type Share = {
   amountPaise: number
   paidAt: string | null
   idempotencyKey?: string
+  paymentEventId?: string
 }
 
 export type Bill = {

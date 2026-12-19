@@ -12,7 +12,7 @@ export type Member = { id: string; homeId: string; name: string }
 export type Balance = { memberId: string; name: string; outstandingPaise: number }
 
 export async function call<Body = unknown>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH',
   path: string,
   options: { body?: unknown; headers?: Record<string, string> } = {},
 ) {

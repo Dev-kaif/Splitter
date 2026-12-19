@@ -19,6 +19,10 @@ export async function initializeDatabase() {
   const { BillModel } = await import('./models/bill.js')
   const { PaymentKeyModel } = await import('./models/payment-key.js')
 
+  const { attachLegacyPaymentEvents, paymentRequests, paymentEvents, splitGroupedPaymentEvents } =
+    await import('./utils/payment-events.js')
+  await paymentRequests.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+  await paymentEvents.createIndex({ ownerId: 1 })
   await HomeModel.createCollection()
   await BillModel.createCollection()
   await PaymentKeyModel.createCollection()
@@ -26,4 +30,6 @@ export async function initializeDatabase() {
   await HomeModel.createIndexes()
   await BillModel.createIndexes()
   await PaymentKeyModel.createIndexes()
+  await splitGroupedPaymentEvents()
+  await attachLegacyPaymentEvents()
 }

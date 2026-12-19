@@ -8,6 +8,7 @@ export const shareSchema = new Schema<Share>(
     memberName: { type: String, required: true, trim: true, maxlength: 100 },
     amountPaise: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
     paidAt: { type: String, default: null },
+    paymentEventId: String,
     idempotencyKey: { type: String, trim: true, minlength: 1, maxlength: 128 },
   },
   { _id: false, id: false, strict: 'throw' },

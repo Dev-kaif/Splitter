@@ -1,11 +1,19 @@
 import type { Bill, Share } from '../types.js'
 
-export const publicShare = ({ id, memberId, memberName, amountPaise, paidAt }: Share) => ({
+export const publicShare = ({
   id,
   memberId,
   memberName,
   amountPaise,
   paidAt,
+  paymentEventId,
+}: Share) => ({
+  id,
+  memberId,
+  memberName,
+  amountPaise,
+  paidAt,
+  paymentEventId,
 })
 
 export const publicBill = (bill: Bill) => ({
