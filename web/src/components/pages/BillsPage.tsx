@@ -1,239 +1,312 @@
 import { Link } from '@tanstack/react-router'
-import { CalendarDays, CircleAlert, Plus, ReceiptText, Users } from 'lucide-react'
-import { useState } from 'react'
+import { Plus, ReceiptText } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useBills } from '../../hooks/useHouseholdQueries'
-import type { BillShare } from '../../lib/api/types'
-import { formatINRPaise } from '../../lib/money'
+import { useLedgerPayments } from '../../hooks/useLedgerPayments'
+import type { BillRecord } from '../../lib/api/types'
 import { BillDialog } from '../dialogs/BillDialog'
-import { PaymentDialog } from '../dialogs/PaymentDialog'
-import { EmptyState } from '../EmptyState'
+import { Dialog } from '../dialogs/Dialog'
 import { useHousehold } from '../HouseholdContext'
+import { Avatar, Filters, LoadError, MoneyText, Progress, percentage, StatusPill } from '../Ledger'
 import { BillListSkeleton } from '../LoadingStates'
 
-function displayDate(value: string): string {
-  const date = new Date(value.replace(' ', 'T'))
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(
-        date,
-      )
+const filters = ['All', 'Pending', 'Settled'] as const
+const paidCount = (bill: BillRecord) => bill.shares.filter((share) => share.paidAt).length
+
+function BillDetails({ bill }: { bill: BillRecord }) {
+  const { homeId, members } = useHousehold()
+  const payment = useLedgerPayments(homeId)
+  const [selection, setSelection] = useState<{ paid: boolean; ids: string[] }>({
+    paid: false,
+    ids: [],
+  })
+  const clearSelection = () => setSelection({ paid: false, ids: [] })
+  const chosen = bill.shares.filter(
+    (share) => selection.ids.includes(share.id) && Boolean(share.paidAt) === selection.paid,
+  )
+  const undoMode = chosen.length > 0 && selection.paid
+  const pending = bill.shares.filter((share) => !share.paidAt)
+  const selectionPaid = chosen.length ? selection.paid : selection.paid || pending.length === 0
+  const selectableShares = bill.shares.filter(
+    (share) =>
+      Boolean(share.paidAt) === selectionPaid && (!selectionPaid || Boolean(share.paymentEventId)),
+  )
+  const allSelected =
+    selectableShares.length > 0 && selectableShares.every((share) => chosen.includes(share))
+  const undoSelected = () =>
+    payment.undoSelected(
+      chosen.flatMap((share) => (share.paymentEventId ? [share.paymentEventId] : [])),
+      clearSelection,
+    )
+  const mark = (shares: typeof pending) =>
+    payment.pay(
+      shares.map((share) => ({ billId: bill.id, shareId: share.id })),
+      clearSelection,
+    )
+  const amounts = bill.shares.map((share) => share.amountPaise)
+  const equal = amounts.every((amount) => amount === amounts[0])
+  return (
+    <>
+      <h2>
+        {bill.title} · <MoneyText value={bill.totalPaise} />
+      </h2>
+      <small>
+        {equal && amounts[0] !== undefined ? (
+          <>
+            <MoneyText value={amounts[0]} /> each ·{' '}
+          </>
+        ) : (
+          'Uneven split · '
+        )}
+        {paidCount(bill)} of {bill.shares.length} paid
+      </small>
+      <div className="ledger-actions my-4">
+        <Button
+          className="button-primary flex-1"
+          disabled={!chosen.length || payment.busy}
+          onClick={undoMode ? undoSelected : () => mark(chosen)}
+        >
+          {undoMode ? 'Undo selected' : 'Mark selected paid'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={
+            allSelected
+              ? 'Deselect all shares in this selection mode'
+              : 'Select all shares in this selection mode'
+          }
+          disabled={!chosen.length || !selectableShares.length || payment.busy}
+          onClick={() =>
+            setSelection({
+              paid: selectionPaid,
+              ids: allSelected ? [] : selectableShares.map((share) => share.id),
+            })
+          }
+        >
+          {allSelected ? 'Deselect all' : 'Select all'}
+        </Button>
+      </div>
+      {undoMode && <small role="status">Undo changes only the selected paid shares.</small>}
+      <section className="ledger-scroll-list ledger-share-list" aria-label="Bill shares">
+        {bill.shares.map((share) => {
+          const name =
+            members.find((member) => member.id === share.memberId)?.name ?? share.memberName
+          const paid = Boolean(share.paidAt)
+          const isSelected = chosen.some((item) => item.id === share.id)
+          return (
+            <div className={`ledger-row${isSelected ? ' is-selected' : ''}`} key={share.id}>
+              <input
+                type="checkbox"
+                id={`bill-share-${share.id}`}
+                aria-label={`Select ${name}’s share`}
+                disabled={
+                  payment.busy ||
+                  (paid && !share.paymentEventId) ||
+                  (chosen.length > 0 && paid !== selection.paid)
+                }
+                checked={chosen.some((item) => item.id === share.id)}
+                onChange={(event) => {
+                  const ids = chosen.map((item) => item.id)
+                  setSelection({
+                    paid,
+                    ids: event.target.checked
+                      ? [...ids, share.id]
+                      : ids.filter((id) => id !== share.id),
+                  })
+                }}
+              />
+              <Avatar id={share.memberId} name={name} />
+              <label className="ledger-grow font-semibold" htmlFor={`bill-share-${share.id}`}>
+                {name}
+              </label>
+              <StatusPill settled={Boolean(share.paidAt)}>
+                {share.paidAt ? 'Paid' : 'Pending'}
+              </StatusPill>
+              <MoneyText value={share.amountPaise} />
+            </div>
+          )
+        })}
+      </section>
+    </>
+  )
 }
 
 export function BillsPage() {
-  const {
-    home,
-    homeId,
-    activeMembers,
-    isHomesPending,
-    isHomePending,
-    homesError,
-    homeError,
-    refreshHomes,
-    refreshHome,
-  } = useHousehold()
-  const bills = useBills(homeId)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [payment, setPayment] = useState<{ billId: string; share: BillShare } | null>(null)
-  const canCreateBill = Boolean(home && !home.archivedAt && activeMembers.length > 0)
-  const loadError = homesError ?? homeError
-  const loadingHome = isHomesPending || Boolean(homeId && isHomePending)
+  const household = useHousehold()
+  const bills = useBills(household.homeId)
+  const [filter, setFilter] = useState<(typeof filters)[number]>('All')
+  const [selection, setSelection] = useState<string>()
+  const [addOpen, setAddOpen] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 900px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(max-width: 900px)')
+    const update = () => setMobile(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  const allBills = bills.data ?? []
+  const visible = allBills.filter(
+    (bill) =>
+      filter === 'All' || (paidCount(bill) === bill.shares.length) === (filter === 'Settled'),
+  )
+  const selected = visible.find((bill) => bill.id === selection) ?? visible[0]
+  const grouped = new Map<string, BillRecord[]>()
+  for (const bill of visible) {
+    const month = new Date(bill.createdAt).toLocaleDateString('en-IN', {
+      month: 'long',
+      year: 'numeric',
+    })
+    grouped.set(month, [...(grouped.get(month) ?? []), bill])
+  }
   return (
-    <div className="page-wrap">
-      <section className="welcome-row">
-        <div>
-          <div className="eyebrow">
-            <span className="eyebrow-line" /> HOUSEHOLD SPENDING
-          </div>
+    <div
+      className={`ledger-page ledger-grid ledger-bills-grid${allBills.length ? '' : ' is-empty'}`}
+    >
+      <section className="ledger-bill-list">
+        <div className="ledger-heading">
           <h1>Bills</h1>
-          <p className="subheading">A shared record of the things that keep home running.</p>
+          <Filters values={filters} value={filter} onChange={setFilter} />
         </div>
-        <Button
-          variant="default"
-          type="button"
-          className="button button-primary h-auto"
-          onClick={() => setDialogOpen(true)}
-          disabled={!canCreateBill}
-        >
-          <Plus size={17} /> Add a bill
-        </Button>
-      </section>
-      {loadError ? (
-        <div className="content-card">
-          <p>Household unavailable</p>
-          <Button
-            variant="outline"
-            type="button"
-            className="button button-secondary h-auto"
-            onClick={() =>
-              void Promise.all([refreshHomes(), homeId ? refreshHome() : Promise.resolve()])
-            }
-          >
-            Try again
-          </Button>
-        </div>
-      ) : loadingHome ? (
-        <div className="content-card">
-          <BillListSkeleton />
-        </div>
-      ) : !home ? (
-        <div className="content-card">
-          <EmptyState
-            icon={<Users size={20} />}
-            title="Set up your household first"
-            description="Create a household and add its members before you can add a bill."
-            action={
-              <Link to="/setup" className="button button-primary">
-                Set up household
-              </Link>
-            }
+        {household.homesError || household.homeError || bills.isError ? (
+          <LoadError
+            retry={() => {
+              void household.refreshHomes()
+              if (household.homeId) {
+                void household.refreshHome()
+                void bills.refetch()
+              }
+            }}
           />
-        </div>
-      ) : (
-        <>
-          {home.archivedAt && (
-            <div className="archive-notice" role="status">
-              This household is archived. You can review its bills, but can’t create new ones.
-            </div>
-          )}
-          <div className="content-card bills-history">
-            <div className="card-header">
-              <div>
-                <h2>All bills</h2>
-                <p>Every shared expense, in one place.</p>
-              </div>
-              <span className="table-period">
-                <CalendarDays size={15} />
-                {bills.data?.length ?? 0} bills
-              </span>
-            </div>
-            {bills.isPending ? (
-              <BillListSkeleton />
-            ) : bills.isError ? (
-              <div className="error-block">
-                <p>Bills unavailable</p>
-                <Button
-                  variant="outline"
-                  type="button"
-                  className="button button-secondary h-auto"
-                  onClick={() => void bills.refetch()}
-                >
-                  Try again
-                </Button>
-              </div>
-            ) : bills.data.length === 0 ? (
-              <EmptyState
-                icon={<ReceiptText size={21} />}
-                title="No bills yet"
-                description={
-                  activeMembers.length
-                    ? 'Create your first bill and the backend will split it across active household members.'
-                    : 'Add active household members before creating a bill.'
-                }
-                action={
-                  activeMembers.length > 0 && !home.archivedAt ? (
-                    <Button
-                      variant="outline"
-                      type="button"
-                      className="button button-secondary h-auto"
-                      onClick={() => setDialogOpen(true)}
-                    >
-                      <Plus size={16} /> Create your first bill
-                    </Button>
-                  ) : !home.archivedAt ? (
-                    <Link to="/setup" className="button button-secondary">
-                      Add members
-                    </Link>
-                  ) : undefined
-                }
-              />
+        ) : household.isHomesPending ||
+          household.isHomePending ||
+          (household.home && bills.isPending) ? (
+          <BillListSkeleton />
+        ) : !allBills.length ? (
+          <section className="ledger-card ledger-bills-empty">
+            {!household.activeMembers.length ? (
+              <>
+                <div className="ledger-bills-empty-icon" aria-hidden="true">
+                  <ReceiptText size={24} />
+                </div>
+                <h2>Bills need people to split with</h2>
+                <p>
+                  Add at least one household member, then your first bill can be split equally in
+                  one step.
+                </p>
+                {household.home?.archivedAt ? (
+                  <Button className="button-primary" disabled>
+                    Add members
+                  </Button>
+                ) : (
+                  <Button className="button-primary" asChild>
+                    <Link to="/people">Add members</Link>
+                  </Button>
+                )}
+              </>
             ) : (
-              <div className="bill-list">
-                {bills.data.map((bill) => {
-                  const paidCount = bill.shares.filter((share) => share.paidAt !== null).length
-                  const allPaid = bill.shares.length > 0 && paidCount === bill.shares.length
-                  return (
-                    <article className="bill-detail-card" key={bill.id}>
-                      <div className="bill-detail-top">
-                        <div className="bill-title-group">
-                          <span className="bill-icon">
-                            <ReceiptText size={19} />
-                          </span>
-                          <div>
-                            <h2>{bill.title}</h2>
-                            <p>
-                              {displayDate(bill.createdAt)} · {formatINRPaise(bill.totalPaise)}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`status-pill ${allPaid ? 'status-paid' : 'status-pending'}`}
-                        >
-                          <i />
-                          {allPaid ? 'Paid' : `${paidCount}/${bill.shares.length} paid`}
-                        </span>
-                      </div>
-                      <div className="shares-heading">
-                        <b>Member shares</b>
-                        <span>{bill.shares.length} shares</span>
-                      </div>
-                      {bill.shares.map((share) => {
-                        const isPaid = share.paidAt !== null
-                        return (
-                          <div className="share-row" key={share.id}>
-                            <span className="member-avatar">
-                              {share.memberName?.charAt(0).toUpperCase() ?? '?'}
-                            </span>
-                            <div className="share-person">
-                              <b>{share.memberName ?? 'Household member'}</b>
-                              <small>
-                                {share.paidAt ? `Paid ${displayDate(share.paidAt)}` : 'Outstanding'}
-                              </small>
-                            </div>
-                            <strong>{formatINRPaise(share.amountPaise)}</strong>
-                            {isPaid ? (
-                              <span className="status-pill status-paid">
-                                <i /> Paid
-                              </span>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                type="button"
-                                className="button button-small button-secondary h-auto"
-                                onClick={() => setPayment({ billId: bill.id, share })}
-                              >
-                                Mark paid
-                              </Button>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </article>
-                  )
-                })}
-              </div>
+              <>
+                <div
+                  className="ledger-bills-member-stack"
+                  role="img"
+                  aria-label={`${household.activeMembers.length} members are ready`}
+                >
+                  {household.activeMembers.slice(0, 5).map((member) => (
+                    <Avatar key={member.id} id={member.id} name={member.name} />
+                  ))}
+                  {household.activeMembers.length > 5 && (
+                    <span aria-hidden="true">+{household.activeMembers.length - 5}</span>
+                  )}
+                </div>
+                <h2>Add your first bill</h2>
+                <p>
+                  {household.activeMembers.length}{' '}
+                  {household.activeMembers.length === 1 ? 'member is' : 'members are'} ready. A bill
+                  is split equally, for example ₹
+                  {(household.activeMembers.length * 200).toLocaleString('en-IN')} becomes ₹200
+                  each.
+                </p>
+                <Button
+                  className="button-primary"
+                  disabled={Boolean(household.home?.archivedAt)}
+                  onClick={() => setAddOpen(true)}
+                >
+                  <Plus aria-hidden="true" /> Add your first bill
+                </Button>
+              </>
+            )}
+          </section>
+        ) : !visible.length ? (
+          <div className="ledger-card">
+            <p>No {filter === 'All' ? '' : filter.toLowerCase()} bills to show.</p>
+            {filter !== 'All' ? (
+              <Button onClick={() => setFilter('All')}>Show all bills</Button>
+            ) : household.activeMembers.length && !household.home?.archivedAt ? (
+              <Button onClick={() => setAddOpen(true)}>Add your first bill</Button>
+            ) : (
+              <Link to="/people">Manage household members</Link>
             )}
           </div>
-        </>
-      )}
-      {canCreateBill && (
-        <BillDialog
-          open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
-          onCreated={() => setDialogOpen(false)}
-        />
-      )}
-      {payment && (
-        <PaymentDialog
-          open={payment !== null}
-          onClose={() => setPayment(null)}
-          billId={payment.billId}
-          share={payment.share}
-        />
-      )}
-      <div className="subtle-footnote">
-        <CircleAlert size={14} /> Payment updates require an active signed-in session.
-      </div>
+        ) : (
+          [...grouped].map(([month, records]) => (
+            <section key={month}>
+              <h2 className="ledger-month">{month}</h2>
+              {records.map((bill) => {
+                const count = paidCount(bill)
+                return (
+                  <button
+                    className="ledger-bill-row ledger-heading"
+                    type="button"
+                    aria-pressed={selected?.id === bill.id}
+                    key={bill.id}
+                    onClick={() => {
+                      setSelection(bill.id)
+                      setSheet(true)
+                    }}
+                  >
+                    <Avatar id={bill.id} name={bill.title} />
+                    <span className="ledger-grow">
+                      <strong>{bill.title}</strong>
+                      <small>
+                        {new Date(bill.createdAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                        })}{' '}
+                        · {bill.shares.length} members
+                      </small>
+                      <Progress percent={percentage(BigInt(count), BigInt(bill.shares.length))} />
+                    </span>
+                    <StatusPill settled={count === bill.shares.length}>
+                      {count} of {bill.shares.length} paid
+                    </StatusPill>
+                    <MoneyText value={bill.totalPaise} />
+                  </button>
+                )
+              })}
+            </section>
+          ))
+        )}
+      </section>
+      {addOpen && <BillDialog key={household.homeId} onClose={() => setAddOpen(false)} />}
+      {selected &&
+        (mobile ? (
+          sheet && (
+            <Dialog
+              title="Bill details"
+              open
+              onClose={() => setSheet(false)}
+              className="ledger-sheet"
+            >
+              <BillDetails key={selected.id} bill={selected} />
+            </Dialog>
+          )
+        ) : (
+          <aside className="ledger-card ledger-fill-card">
+            <BillDetails key={selected.id} bill={selected} />
+          </aside>
+        ))}
     </div>
   )
 }

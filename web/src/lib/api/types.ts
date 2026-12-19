@@ -8,6 +8,7 @@ export type HomeMember = {
   id: string
   name: string
   position: number
+  joinedAt?: string
   archivedAt: string | null
 }
 
@@ -34,6 +35,7 @@ export type BillShare = {
   memberName: string
   amountPaise: number
   paidAt: string | null
+  paymentEventId?: string
 }
 
 export type CreatedBillShare = Omit<BillShare, 'memberName'>
@@ -88,6 +90,7 @@ export type CreateMemberInput = {
 }
 
 export type CreateBillInput = {
+  memberIds?: string[]
   title: string
   totalPaise: number
 }

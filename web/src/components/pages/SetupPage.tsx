@@ -1,226 +1,674 @@
-import { Link } from '@tanstack/react-router'
-import { Check, Plus, Users } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { MoreHorizontal, Pencil, Plus, ReceiptText, UserRoundX } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { householdKeys, useBills } from '../../hooks/useHouseholdQueries'
 import { useCreateHome, useCreateMember } from '../../hooks/useMutations'
-import { EmptyState } from '../EmptyState'
+import { request } from '../../lib/api/client'
+import type { HomeMember } from '../../lib/api/types'
+import { authClient } from '../../lib/auth/client'
+import { formatINRPaise } from '../../lib/money'
+import { BillDialog } from '../dialogs/BillDialog'
+import { Dialog } from '../dialogs/Dialog'
 import { useHousehold } from '../HouseholdContext'
+import { Avatar, Filters, LoadError, MoneyText, memberTotals, StatusPill } from '../Ledger'
 import { MemberListSkeleton } from '../LoadingStates'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu'
+
+const filters = ['All', 'Owes', 'Settled'] as const
+type PeopleFilter = (typeof filters)[number]
+
+const homeSuggestions = ['Home', 'Flat', 'Roommates', 'Family'] as const
+
+function normalizeMemberName(name: string) {
+  return name.trim().toLowerCase()
+}
+
+function NoHouseholdSetup({ userName }: { userName: string }) {
+  const household = useHousehold()
+  const navigate = useNavigate()
+  const createHome = useCreateHome()
+  const [name, setName] = useState('')
+  const cleanName = name.trim()
+  const validName = cleanName.length > 0 && cleanName.length <= 100
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!validName || createHome.isPending) return
+
+    try {
+      const home = await createHome.mutateAsync({ name: cleanName })
+      household.selectHome(home.id)
+      toast.success('Household created')
+      await navigate({ to: '/dashboard' })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not create household')
+    }
+  }
+
+  return (
+    <section className="ledger-no-household-setup">
+      <div className="ledger-no-household-illustration" aria-hidden="true">
+        <span className="illustration-sun" />
+        <div className="illustration-house">
+          <i />
+          <b />
+          <em />
+        </div>
+      </div>
+      <h1>Welcome, {userName}</h1>
+      <p>Set up your first household. It’s the home you’ll split bills in.</p>
+
+      <form className="ledger-card ledger-create-house-form" onSubmit={submit}>
+        <label htmlFor="household-name">Household name</label>
+        <input
+          id="household-name"
+          autoComplete="organization"
+          maxLength={100}
+          placeholder="e.g. Flat 4B"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <span className="ledger-house-suggestions-label">Or start with a suggestion</span>
+        <div className="ledger-house-suggestions">
+          {homeSuggestions.map((suggestion) => (
+            <Button
+              key={suggestion}
+              type="button"
+              variant="outline"
+              aria-pressed={name === suggestion}
+              onClick={() => setName(suggestion)}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </div>
+        <Button
+          type="submit"
+          className="ledger-create-house-submit"
+          disabled={!validName || createHome.isPending}
+        >
+          {createHome.isPending ? 'Creating…' : 'Create household'}
+        </Button>
+      </form>
+
+      <ol className="ledger-setup-progress" aria-label="Setup progress">
+        <li aria-current="step">
+          <span /> Household
+        </li>
+        <li>
+          <span /> Members
+        </li>
+        <li>
+          <span /> First bill
+        </li>
+      </ol>
+    </section>
+  )
+}
 
 export function SetupPage() {
-  const {
-    home,
-    homeId,
-    members,
-    activeMembers,
-    selectHome,
-    isHomesPending,
-    homesError,
-    isHomePending,
-    homeError,
-    refreshHomes,
-    refreshHome,
-  } = useHousehold()
-  const [homeName, setHomeName] = useState('')
-  const [memberName, setMemberName] = useState('')
-  const createHome = useCreateHome()
-  const createMemberMutation = useCreateMember(homeId ?? '')
-  const cleanHomeName = homeName.trim()
-  const cleanMemberName = memberName.trim()
-  const isHomeNameValid = cleanHomeName.length > 0 && cleanHomeName.length <= 100
-  const isMemberNameValid = cleanMemberName.length > 0 && cleanMemberName.length <= 100
+  const household = useHousehold()
+  const session = authClient.useSession()
+  const bills = useBills(household.homeId)
+  const client = useQueryClient()
+  const addMember = useCreateMember(household.homeId ?? '')
+  const [name, setName] = useState('')
+  const [isAddingNames, setIsAddingNames] = useState(false)
+  const [selected, setSelected] = useState<string>()
+  const [filter, setFilter] = useState<PeopleFilter>('All')
+  const [rename, setRename] = useState<{ id: string; name: string }>()
+  const [remove, setRemove] = useState<HomeMember>()
+  const [addBillOpen, setAddBillOpen] = useState(false)
+  const homeId = household.homeId
+  const selfName =
+    session.data?.user.name?.trim() || session.data?.user.email?.split('@')[0] || 'You'
+  const updateMember = useMutation({
+    mutationFn: ({ id, ...update }: { id: string; name?: string; archive?: boolean }) =>
+      request(`/homes/${encodeURIComponent(homeId ?? '')}/members/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(update),
+      }),
+    onSuccess: async (_data, update) => {
+      setRename(undefined)
+      setRemove(undefined)
+      await client.invalidateQueries({ queryKey: householdKeys.home(homeId ?? '') })
+      toast.success(update.archive ? 'Member removed from future bills' : 'Member renamed')
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  const cleanNames = name
+    .split(',')
+    .map((memberName) => memberName.trim())
+    .filter(Boolean)
+  const knownNames = new Set(household.members.map((member) => normalizeMemberName(member.name)))
+  const enteredNames = new Set<string>()
+  const duplicate = cleanNames.some((memberName) => {
+    const normalizedName = normalizeMemberName(memberName)
+    if (knownNames.has(normalizedName) || enteredNames.has(normalizedName)) return true
+    enteredNames.add(normalizedName)
+    return false
+  })
+  const validName =
+    cleanNames.length > 0 && cleanNames.every((memberName) => memberName.length <= 100)
+  const duplicateRename = Boolean(
+    rename &&
+      household.members.some(
+        (member) =>
+          member.id !== rename.id &&
+          normalizeMemberName(member.name) === normalizeMemberName(rename.name),
+      ),
+  )
+  const billsData = bills.data ?? []
+  const members = household.members.map((member) => ({
+    member,
+    ...memberTotals(member.id, billsData),
+  }))
+  const totalPending = members.reduce((total, entry) => total + entry.pending, 0n)
+  const visibleMembers = members.filter(({ pending }) => {
+    if (filter === 'Owes') return pending > 0n
+    if (filter === 'Settled') return pending === 0n
+    return true
+  })
+  const selectedEntry =
+    visibleMembers.find(({ member }) => member.id === selected) ?? visibleMembers[0]
+  const selectedMemberHasBills = Boolean(
+    selectedEntry &&
+      billsData.some((bill) =>
+        bill.shares.some((share) => share.memberId === selectedEntry.member.id),
+      ),
+  )
+  const hasBillsBeforeJoin = Boolean(
+    selectedEntry?.member.joinedAt &&
+      billsData.some(
+        (bill) => new Date(bill.createdAt) < new Date(selectedEntry.member.joinedAt ?? ''),
+      ),
+  )
+  const nameCounts = new Map<string, number>()
+  for (const { member } of members) {
+    const key = member.name.trim().toLowerCase()
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+  }
 
-  const submitHome = async (event: React.FormEvent<HTMLFormElement>) => {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (createHome.isPending) return
-
-    if (!isHomeNameValid) {
-      toast.error('Use a name between 1 and 100 characters.')
-      return
-    }
+    if (!validName || duplicate || isAddingNames || addMember.isPending || !homeId) return
+    const added: string[] = []
+    setIsAddingNames(true)
     try {
-      const created = await createHome.mutateAsync({ name: cleanHomeName })
-      selectHome(created.id)
-      setHomeName('')
-      toast.success('Household created. Add the people who share expenses with you.')
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : 'Could not create household.')
+      for (const [index, memberName] of cleanNames.entries()) {
+        try {
+          await addMember.mutateAsync({ name: memberName })
+          added.push(memberName)
+        } catch (error) {
+          setName(cleanNames.slice(index).join(', '))
+          if (added.length) {
+            toast.success(
+              added.length === 1 ? `${added[0]} added` : `${added.length} members added`,
+            )
+          }
+          toast.error(error instanceof Error ? error.message : 'Could not add member')
+          return
+        }
+      }
+      setName('')
+      toast.success(added.length === 1 ? `${added[0]} added` : `${added.length} members added`)
+    } finally {
+      setIsAddingNames(false)
     }
   }
-  const submitMember = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (createMemberMutation.isPending) return
 
-    if (!isMemberNameValid) {
-      toast.error('Use a name between 1 and 100 characters.')
-      return
-    }
+  async function addYourself() {
+    if (!homeId || household.home?.archivedAt || isAddingNames || addMember.isPending) return
+    setIsAddingNames(true)
     try {
-      await createMemberMutation.mutateAsync({ name: cleanMemberName })
-      setMemberName('')
-      toast.success(`${cleanMemberName} added to ${home?.name}.`)
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : 'Could not add member.')
+      const member = await addMember.mutateAsync({ name: selfName })
+      setSelected(member.id)
+      toast.success(`${member.name} added`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not add you')
+    } finally {
+      setIsAddingNames(false)
     }
   }
-  const loading = isHomesPending || Boolean(homeId && isHomePending)
-  const loadError = homesError ?? homeError
+
   return (
-    <div className="page-wrap">
-      <section className="welcome-row">
-        <div>
-          <div className="eyebrow">
-            <span className="eyebrow-line" /> GETTING STARTED
-          </div>
-          <h1>Make room for everyone.</h1>
-          <p className="subheading">Set up your household in a couple of simple steps.</p>
-        </div>
-      </section>
-      <div className="setup-layout">
-        <section className="content-card setup-card">
-          <div className="step-heading">
-            <span className={`step-number ${home ? 'complete' : ''}`}>
-              {home ? <Check size={16} /> : '1'}
-            </span>
+    <main className="ledger-page ledger-people-page">
+      {household.homesError || household.homeError || bills.isError ? (
+        <LoadError
+          retry={() => {
+            void household.refreshHomes()
+            if (homeId) {
+              void household.refreshHome()
+              void bills.refetch()
+            }
+          }}
+        />
+      ) : household.isHomesPending ||
+        household.isHomePending ||
+        (household.home && bills.isPending) ? (
+        <MemberListSkeleton />
+      ) : !household.home ? (
+        <NoHouseholdSetup userName={selfName} />
+      ) : (
+        <>
+          <header className="ledger-people-heading">
             <div>
-              <h2>{home ? 'Your household' : 'Create your household'}</h2>
+              <h1>People</h1>
               <p>
-                {home
-                  ? 'The home selected in your household menu.'
-                  : 'Give your shared home a name you’ll recognize.'}
+                {members.length === 0
+                  ? 'No members yet'
+                  : `${members.length} ${members.length === 1 ? 'member' : 'members'} · ${
+                      totalPending > 0n
+                        ? `${formatINRPaise(totalPending)} pending in total`
+                        : 'Household settled'
+                    }`}
               </p>
             </div>
-          </div>
-          {loading ? (
-            <MemberListSkeleton label="Loading household" />
-          ) : loadError ? (
-            <div className="error-block">
-              <p>Household unavailable</p>
-              <Button
-                variant="ghost"
-                type="button"
-                className="inline-retry h-auto"
-                onClick={() => void (homeId ? refreshHome() : refreshHomes())}
+            {members.length > 0 && <Filters values={filters} value={filter} onChange={setFilter} />}
+          </header>
+
+          {!household.home.archivedAt && (
+            <form
+              className={`ledger-card ledger-member-form${members.length === 0 ? ' is-empty' : ''}`}
+              onSubmit={submit}
+            >
+              <label
+                className={members.length === 0 ? 'ledger-member-form-label' : 'sr-only'}
+                htmlFor="add-member"
               >
-                Retry
-              </Button>
-            </div>
-          ) : home ? (
-            <div className="created-home">
-              <span className="home-avatar large">{home.name.charAt(0).toUpperCase()}</span>
-              <div>
-                <b>{home.name}</b>
-                <small>
-                  {home.archivedAt
-                    ? 'Archived household'
-                    : `Created ${new Date(home.createdAt.replace(' ', 'T')).toLocaleDateString('en-IN')}`}
-                </small>
-              </div>
-              <Check className="success-icon" size={18} />
-            </div>
-          ) : homesError ? null : (
-            <form className="form-stack" onSubmit={submitHome}>
-              <label>
-                Household name
-                <input
-                  value={homeName}
-                  onChange={(e) => setHomeName(e.target.value)}
-                  placeholder="e.g. Maple Street Flat"
-                  maxLength={100}
-                />
-              </label>
-              <Button
-                variant="default"
-                type="submit"
-                className="button button-primary h-auto"
-                disabled={!isHomeNameValid || createHome.isPending}
-              >
-                {createHome.isPending ? 'Creating…' : 'Create household'}
-              </Button>
-            </form>
-          )}
-          <div className={`step-heading second-step ${home ? '' : 'muted'}`}>
-            <span className={`step-number ${activeMembers.length ? 'complete' : ''}`}>
-              {activeMembers.length ? <Check size={16} /> : '2'}
-            </span>
-            <div>
-              <h2>Add household members</h2>
-              <p>Everyone you add will get an equal share of new bills.</p>
-            </div>
-          </div>
-          {home && !home.archivedAt && (
-            <form className="inline-form" onSubmit={submitMember}>
-              <label className="sr-only" htmlFor="member-name">
-                Member name
+                {members.length === 0 ? 'Who do you split bills with?' : 'Add a household member'}
               </label>
               <input
-                id="member-name"
-                value={memberName}
-                onChange={(e) => setMemberName(e.target.value)}
-                placeholder="Enter a name"
-                maxLength={100}
+                id="add-member"
+                value={name}
+                maxLength={1000}
+                placeholder="Type a name, e.g. “Riya”"
+                onChange={(event) => setName(event.target.value)}
+                aria-describedby={duplicate && !isAddingNames ? 'duplicate-name' : undefined}
+                aria-invalid={duplicate || undefined}
               />
               <Button
-                variant="default"
                 type="submit"
-                className="button button-primary h-auto"
-                disabled={!isMemberNameValid || !homeId || createMemberMutation.isPending}
+                className="button-primary"
+                disabled={!validName || duplicate || isAddingNames || addMember.isPending}
               >
-                <Plus size={16} />
-                {createMemberMutation.isPending ? 'Adding…' : 'Add member'}
+                {isAddingNames || addMember.isPending ? (
+                  'Adding…'
+                ) : (
+                  <>
+                    <Plus aria-hidden="true" /> Add member
+                  </>
+                )}
               </Button>
+              {duplicate && !isAddingNames && (
+                <p id="duplicate-name" role="alert">
+                  Each member name must be unique within this household.
+                </p>
+              )}
+              {members.length === 0 && (
+                <small className="ledger-member-form-tip">
+                  Tip: paste several names separated by commas to add everyone at once.
+                </small>
+              )}
             </form>
           )}
-          {home && (
-            <div className="member-list">
-              {members.map((member) => (
-                <div className="member-row" key={member.id}>
-                  <span className="member-avatar">{member.name.charAt(0).toUpperCase()}</span>
-                  <b>{member.name}</b>
-                  {member.archivedAt ? (
-                    <span className="archive-label">Archived</span>
-                  ) : (
-                    <Check className="success-icon" size={16} />
-                  )}
+
+          {!household.members.length ? (
+            <section className="ledger-card ledger-people-empty">
+              <div className="aside-illustration" aria-hidden="true">
+                <span className="illustration-sun" />
+                <div className="illustration-house">
+                  <i />
+                  <b />
+                  <em />
                 </div>
-              ))}
-              {members.length === 0 && (
-                <EmptyState
-                  icon={<Users size={20} />}
-                  title="No members added yet"
-                  description="Add yourself and the other people in your home to get started."
-                />
+              </div>
+              <h2>Make room for everyone</h2>
+              <p>
+                Start with yourself, then add the people who share your costs. Each member keeps
+                their own payment history.
+              </p>
+              <Button
+                variant="outline"
+                disabled={isAddingNames || addMember.isPending}
+                onClick={() => void addYourself()}
+              >
+                {isAddingNames ? 'Adding you…' : `Add yourself (${selfName})`}
+              </Button>
+            </section>
+          ) : (
+            <div className="ledger-people-layout">
+              <section
+                className="ledger-card ledger-member-table-card"
+                aria-label="Household members"
+              >
+                {!visibleMembers.length ? (
+                  <div className="ledger-people-filter-empty">
+                    <p>No members match this filter.</p>
+                    <Button variant="outline" onClick={() => setFilter('All')}>
+                      Show everyone
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="ledger-member-table-scroll">
+                    <table className="ledger-member-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Member</th>
+                          <th scope="col">Paid</th>
+                          <th scope="col">Pending</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleMembers.map(({ member, paid, pending }) => {
+                          const isSelected = selectedEntry?.member.id === member.id
+                          const hasDuplicateName =
+                            (nameCounts.get(member.name.trim().toLowerCase()) ?? 0) > 1
+
+                          return (
+                            <tr className={isSelected ? 'is-selected' : ''} key={member.id}>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="ledger-person-select"
+                                  aria-pressed={isSelected}
+                                  onClick={() => {
+                                    setSelected(member.id)
+                                    setRename(undefined)
+                                  }}
+                                >
+                                  <Avatar id={member.id} name={member.name} />
+                                  <span className="ledger-person-name">{member.name}</span>
+                                  {hasDuplicateName && (
+                                    <span className="ledger-duplicate-pill">Same name</span>
+                                  )}
+                                  {member.archivedAt && (
+                                    <span className="ledger-archived-label">Removed</span>
+                                  )}
+                                </button>
+                              </td>
+                              <td>{paid > 0n ? <MoneyText value={paid} /> : '—'}</td>
+                              <td className={pending > 0n ? 'has-pending' : ''}>
+                                {pending > 0n ? <MoneyText value={pending} /> : '—'}
+                              </td>
+                              <td>
+                                <StatusPill settled={pending === 0n}>
+                                  {pending > 0n ? 'Pending' : 'Settled'}
+                                </StatusPill>
+                              </td>
+                              <td className="ledger-person-actions">
+                                {!member.archivedAt && !household.home?.archivedAt && (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        className="ledger-member-action-trigger"
+                                        aria-label={`Actions for ${member.name}`}
+                                      >
+                                        <MoreHorizontal aria-hidden="true" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-40">
+                                      <DropdownMenuItem
+                                        onSelect={() => {
+                                          setSelected(member.id)
+                                          setRename({ id: member.id, name: member.name })
+                                        }}
+                                      >
+                                        <Pencil aria-hidden="true" /> Rename
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        variant="destructive"
+                                        onSelect={() => {
+                                          setSelected(member.id)
+                                          setRemove(member)
+                                        }}
+                                      >
+                                        <UserRoundX aria-hidden="true" /> Remove
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              {selectedEntry && (
+                <aside className="ledger-card ledger-member-detail">
+                  <header className="ledger-member-detail-heading">
+                    <Avatar id={selectedEntry.member.id} name={selectedEntry.member.name} />
+                    <div className="ledger-grow">
+                      <h2>{selectedEntry.member.name}</h2>
+                      <small>Payment history</small>
+                    </div>
+                  </header>
+
+                  <div
+                    className={`ledger-member-stats${selectedMemberHasBills ? '' : ' is-empty'}`}
+                  >
+                    <div className="ledger-person-stat is-collected">
+                      <span>Paid</span>
+                      <strong>
+                        {selectedEntry.paid > 0n || !selectedMemberHasBills
+                          ? formatINRPaise(selectedEntry.paid)
+                          : '—'}
+                      </strong>
+                    </div>
+                    <div className="ledger-person-stat is-outstanding">
+                      <span>Pending</span>
+                      <strong>
+                        {selectedEntry.pending > 0n
+                          ? formatINRPaise(selectedEntry.pending)
+                          : selectedMemberHasBills
+                            ? 'Settled'
+                            : formatINRPaise(selectedEntry.pending)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <section
+                    className={`ledger-member-history${selectedMemberHasBills ? '' : ' is-empty'}`}
+                    aria-label={`${selectedEntry.member.name} payment history`}
+                  >
+                    {selectedMemberHasBills ? (
+                      billsData.map((bill) => {
+                        const share = bill.shares.find(
+                          (item) => item.memberId === selectedEntry.member.id,
+                        )
+                        const joinedLater =
+                          selectedEntry.member.joinedAt &&
+                          new Date(selectedEntry.member.joinedAt) > new Date(bill.createdAt)
+
+                        return (
+                          <div className="ledger-member-history-row" key={bill.id}>
+                            <div className="ledger-grow">
+                              <strong>Bill “{bill.title}”</strong>
+                              <small>
+                                {new Date(bill.createdAt).toLocaleDateString('en-IN', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                              </small>
+                              {!share && (
+                                <small className="ledger-history-note">
+                                  {joinedLater
+                                    ? 'Added after this bill, not included'
+                                    : 'Not included in this bill'}
+                                </small>
+                              )}
+                            </div>
+                            {share ? (
+                              <>
+                                <StatusPill settled={Boolean(share.paidAt)}>
+                                  {share.paidAt ? 'Paid' : 'Pending'}
+                                </StatusPill>
+                                <MoneyText value={share.amountPaise} />
+                              </>
+                            ) : (
+                              <span className="ledger-history-dash">—</span>
+                            )}
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <div className="ledger-member-no-bills">
+                        <span className="ledger-member-no-bills-icon" aria-hidden="true">
+                          <ReceiptText />
+                        </span>
+                        <h3>No bills for {selectedEntry.member.name} yet</h3>
+                        <p>
+                          Their share will appear here the next time you include them in a bill.
+                        </p>
+                        {!selectedEntry.member.archivedAt &&
+                          !household.home.archivedAt &&
+                          household.activeMembers.length > 0 && (
+                            <Button
+                              className="button-primary ledger-member-no-bills-action"
+                              onClick={() => setAddBillOpen(true)}
+                            >
+                              <Plus aria-hidden="true" /> Add a bill
+                            </Button>
+                          )}
+                        <small>
+                          {hasBillsBeforeJoin
+                            ? `Bills created before ${selectedEntry.member.name} joined aren’t included.`
+                            : 'Only bills that include this member appear here.'}
+                        </small>
+                      </div>
+                    )}
+                  </section>
+
+                  <div className="ledger-member-controls">
+                    {rename?.id === selectedEntry.member.id ? (
+                      <form
+                        className="ledger-rename-form"
+                        onSubmit={(event) => {
+                          event.preventDefault()
+                          if (rename.name.trim() && !duplicateRename && !updateMember.isPending) {
+                            updateMember.mutate({
+                              id: selectedEntry.member.id,
+                              name: rename.name.trim(),
+                            })
+                          }
+                        }}
+                      >
+                        <label htmlFor="rename-member">Member name</label>
+                        <input
+                          id="rename-member"
+                          value={rename.name}
+                          maxLength={100}
+                          aria-invalid={duplicateRename || undefined}
+                          aria-describedby={duplicateRename ? 'rename-duplicate-name' : undefined}
+                          onChange={(event) =>
+                            setRename({ id: selectedEntry.member.id, name: event.target.value })
+                          }
+                        />
+                        {duplicateRename && (
+                          <p
+                            id="rename-duplicate-name"
+                            className="ledger-rename-error"
+                            role="alert"
+                          >
+                            A member with this name already exists in this household.
+                          </p>
+                        )}
+                        <div className="ledger-actions">
+                          <Button
+                            type="submit"
+                            className="ledger-member-control-button ledger-member-control-primary"
+                            disabled={
+                              !rename.name.trim() || duplicateRename || updateMember.isPending
+                            }
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="ledger-member-control-button"
+                            onClick={() => setRename(undefined)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    ) : !selectedEntry.member.archivedAt && !household.home.archivedAt ? (
+                      <div className="ledger-actions">
+                        <Button
+                          variant="outline"
+                          className="ledger-member-control-button"
+                          onClick={() =>
+                            setRename({
+                              id: selectedEntry.member.id,
+                              name: selectedEntry.member.name,
+                            })
+                          }
+                        >
+                          Rename
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="ledger-member-control-button ledger-member-control-remove"
+                          onClick={() => setRemove(selectedEntry.member)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ) : null}
+                    {!selectedMemberHasBills && !selectedEntry.member.archivedAt && (
+                      <p className="ledger-member-safe-remove">
+                        Safe to remove: {selectedEntry.member.name} has no payment history.
+                      </p>
+                    )}
+                  </div>
+                </aside>
               )}
             </div>
           )}
-          {home && activeMembers.length > 0 && !home.archivedAt && (
-            <Link to="/bills" className="button button-primary setup-continue">
-              Continue to bills
-            </Link>
-          )}
-        </section>
-        <aside className="setup-aside">
-          <div className="aside-illustration">
-            <span className="illustration-sun" />
-            <div className="illustration-house">
-              <i />
-              <b />
-              <em />
-            </div>
-            <span className="illustration-plant">✳</span>
+        </>
+      )}
+
+      {remove && (
+        <Dialog
+          title={`Remove ${remove.name}?`}
+          description="Their bill history and outstanding shares will stay in the household."
+          open
+          onClose={() => setRemove(undefined)}
+        >
+          <div className="ledger-actions">
+            <Button variant="outline" onClick={() => setRemove(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={updateMember.isPending}
+              onClick={() => updateMember.mutate({ id: remove.id, archive: true })}
+            >
+              Remove member
+            </Button>
           </div>
-          <h3>A little more in sync.</h3>
-          <p>
-            Once your household is set up, you can keep shared bills and payments in one calm, clear
-            place.
-          </p>
-          <div className="aside-rule" />
-          <span className="aside-small">
-            <Check size={15} /> Your information stays yours
-          </span>
-        </aside>
-      </div>
-    </div>
+        </Dialog>
+      )}
+      {addBillOpen && <BillDialog key={homeId} onClose={() => setAddBillOpen(false)} />}
+    </main>
   )
 }

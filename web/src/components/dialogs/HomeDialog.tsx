@@ -28,7 +28,7 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
       selectHome(home.id)
       setName('')
       onClose()
-      await navigate({ to: '/setup' })
+      await navigate({ to: '/people' })
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : 'Could not create household.')
     }

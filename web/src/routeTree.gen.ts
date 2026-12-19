@@ -10,21 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as BalancesRouteImport } from './routes/balances'
 import { Route as BillsRouteImport } from './routes/bills'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PeopleRouteImport } from './routes/people'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignupRouteImport } from './routes/signup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BalancesRoute = BalancesRouteImport.update({
-  id: '/balances',
-  path: '/balances',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillsRoute = BillsRouteImport.update({
@@ -42,6 +37,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PeopleRoute = PeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
@@ -55,68 +55,56 @@ const SignupRoute = SignupRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/balances': typeof BalancesRoute
   '/bills': typeof BillsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/people': typeof PeopleRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/balances': typeof BalancesRoute
   '/bills': typeof BillsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/people': typeof PeopleRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/balances': typeof BalancesRoute
   '/bills': typeof BillsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/people': typeof PeopleRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/balances'
-    | '/bills'
-    | '/dashboard'
-    | '/login'
-    | '/setup'
-    | '/signup'
+    '/' | '/bills' | '/dashboard' | '/login' | '/people' | '/setup' | '/signup'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/balances'
-    | '/bills'
-    | '/dashboard'
-    | '/login'
-    | '/setup'
-    | '/signup'
+    '/' | '/bills' | '/dashboard' | '/login' | '/people' | '/setup' | '/signup'
   id:
     | '__root__'
     | '/'
-    | '/balances'
     | '/bills'
     | '/dashboard'
     | '/login'
+    | '/people'
     | '/setup'
     | '/signup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  BalancesRoute: typeof BalancesRoute
   BillsRoute: typeof BillsRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
+  PeopleRoute: typeof PeopleRoute
   SetupRoute: typeof SetupRoute
   SignupRoute: typeof SignupRoute
 }
@@ -128,13 +116,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/balances': {
-      id: '/balances'
-      path: '/balances'
-      fullPath: '/balances'
-      preLoaderRoute: typeof BalancesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bills': {
@@ -158,6 +139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/people': {
+      id: '/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof PeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup': {
       id: '/setup'
       path: '/setup'
@@ -177,10 +165,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  BalancesRoute: BalancesRoute,
   BillsRoute: BillsRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
+  PeopleRoute: PeopleRoute,
   SetupRoute: SetupRoute,
   SignupRoute: SignupRoute,
 }

@@ -1,20 +1,10 @@
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import {
-  Activity,
-  Check,
-  ChevronDown,
-  House,
-  LogOut,
-  Menu,
-  Plus,
-  ReceiptText,
-  Users,
-  X,
-} from 'lucide-react'
-import { useState } from 'react'
+import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
+import { Check, ChevronDown, House, LogOut, Menu, Plus, ReceiptText, Users, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useSignOut } from '../hooks/useSignOut'
 import { authClient } from '../lib/auth/client'
+import { BillDialog } from './dialogs/BillDialog'
 import { HomeDialog } from './dialogs/HomeDialog'
 import { useHousehold } from './HouseholdContext'
 import { HouseholdSwitcherSkeleton } from './LoadingStates'
@@ -28,15 +18,17 @@ import {
 } from './ui/dropdown-menu'
 
 const nav = [
-  { to: '/dashboard', label: 'Overview', icon: House },
+  { to: '/dashboard', label: 'Home', icon: House },
   { to: '/bills', label: 'Bills', icon: ReceiptText },
-  { to: '/balances', label: 'Balances', icon: Activity },
-  { to: '/setup', label: 'Household', icon: Users },
+  { to: '/people', label: 'People', icon: Users },
 ] as const
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [billOpen, setBillOpen] = useState(false)
   const [homeOpen, setHomeOpen] = useState(false)
+  const [suppressSwitcherFocusRing, setSuppressSwitcherFocusRing] = useState(false)
+  const pointerSelectingHome = useRef(false)
 
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -44,9 +36,45 @@ export function AppShell() {
 
   const session = authClient.useSession()
   const { signOut, isSigningOut } = useSignOut()
-  const { home, homes, homeId, selectHome, isHomesPending, isHomePending } = useHousehold()
+  const { home, homes, homeId, selectHome, isHomesPending, isHomePending, activeMembers } =
+    useHousehold()
   const user = session.data?.user
   const name = user?.name || user?.email || 'Your account'
+  const hasNoHouseholds = !isHomesPending && homes?.length === 0
+
+  if (hasNoHouseholds && pathname !== '/people') {
+    return <Navigate to="/people" replace />
+  }
+
+  if (hasNoHouseholds) {
+    return (
+      <div className="app-shell app-shell-no-household">
+        <header className="no-household-header">
+          <Link to="/people" className="brand">
+            <span className="brand-mark">h</span>
+            <span>hearth</span>
+          </Link>
+          <div className="no-household-user">
+            <span className="no-household-avatar" aria-hidden="true">
+              {name.charAt(0).toUpperCase()}
+            </span>
+            <span className="no-household-user-name">{name}</span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void signOut()}
+              disabled={isSigningOut}
+            >
+              Sign out
+            </Button>
+          </div>
+        </header>
+        <main className="no-household-main">
+          <Outlet />
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -67,13 +95,22 @@ export function AppShell() {
                 <Button
                   variant="ghost"
                   type="button"
-                  className="home-switcher-trigger h-auto justify-start"
+                  className={`home-switcher-trigger h-auto justify-start${suppressSwitcherFocusRing ? ' pointer-reselected' : ''}`}
                   aria-label={`Change household. Current household: ${home?.name ?? 'loading'}`}
                   disabled={isHomesPending}
+                  onPointerDown={() => {
+                    pointerSelectingHome.current = false
+                    setSuppressSwitcherFocusRing(false)
+                  }}
+                  onKeyDown={() => {
+                    pointerSelectingHome.current = false
+                    setSuppressSwitcherFocusRing(false)
+                  }}
+                  onBlur={() => setSuppressSwitcherFocusRing(false)}
                 >
                   <span className="home-switcher-copy">
                     <b>{home?.name ?? 'Choose household'}</b>
-                    <small>Active household</small>
+                    <small>{activeMembers.length} members</small>
                   </span>
                   <ChevronDown size={16} aria-hidden="true" />
                 </Button>
@@ -93,7 +130,18 @@ export function AppShell() {
                     <DropdownMenuItem
                       key={item.id}
                       className="home-menu-item"
-                      onSelect={() => selectHome(item.id)}
+                      onPointerDown={() => {
+                        pointerSelectingHome.current = true
+                      }}
+                      onSelect={() => {
+                        if (isSelected) {
+                          setSuppressSwitcherFocusRing(pointerSelectingHome.current)
+                        } else {
+                          setSuppressSwitcherFocusRing(false)
+                          selectHome(item.id)
+                        }
+                        pointerSelectingHome.current = false
+                      }}
                       aria-current={isSelected ? 'true' : undefined}
                     >
                       <span className="home-menu-avatar" aria-hidden="true">
@@ -110,19 +158,29 @@ export function AppShell() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Link to="/setup" className="home-select-wrap">
+            <Link to="/people" className="home-select-wrap">
               <b>No household</b>
               <small>Create a home</small>
             </Link>
           )}
         </div>
-        <p className="nav-caption">MENU</p>
+        <Button
+          className="sidebar-add button-primary"
+          disabled={!activeMembers.length || Boolean(home?.archivedAt)}
+          onClick={() => setBillOpen(true)}
+        >
+          <Plus /> Add bill
+        </Button>
         <nav className="primary-nav">
           {nav.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className={`nav-link ${pathname === to ? 'active' : ''}`}>
+            <Link
+              key={to}
+              to={to}
+              aria-current={pathname === to ? 'page' : undefined}
+              className={`nav-link ${pathname === to ? 'active' : ''}`}
+            >
               <Icon size={18} />
               <span>{label}</span>
-              {label === 'Balances' && <span className="nav-indicator" />}
             </Link>
           ))}
         </nav>
@@ -140,13 +198,15 @@ export function AppShell() {
             variant="ghost"
             type="button"
             className="profile-chip h-auto justify-start"
+            aria-label={`Sign out ${name}`}
+            title="Sign out"
             onClick={() => void signOut()}
             disabled={isSigningOut}
           >
             <span className="profile-avatar">{name.charAt(0).toUpperCase()}</span>
             <span className="profile-copy">
               <b>{name}</b>
-              <small>Sign out</small>
+              <small>{user?.email ?? 'Sign out'}</small>
             </span>
             <LogOut size={16} />
           </Button>
@@ -158,7 +218,8 @@ export function AppShell() {
             variant="ghost"
             type="button"
             className="mobile-brand h-auto"
-            aria-label="Open navigation"
+            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
           >
             {menuOpen ? <X /> : <Menu />}
@@ -177,10 +238,42 @@ export function AppShell() {
         </header>
         {menuOpen && (
           <div className="mobile-menu">
+            <label className="block">
+              Household
+              <select
+                className="block w-full"
+                value={homeId ?? ''}
+                onChange={(event) => {
+                  selectHome(event.target.value)
+                  setMenuOpen(false)
+                }}
+              >
+                {!homes?.length && <option value="">No household</option>}
+                {homes?.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              className="sidebar-add button-primary"
+              disabled={!activeMembers.length || Boolean(home?.archivedAt)}
+              onClick={() => {
+                setMenuOpen(false)
+                setBillOpen(true)
+              }}
+            >
+              <Plus /> Add bill
+            </Button>
+            <Button variant="ghost" disabled={isSigningOut} onClick={() => void signOut()}>
+              Sign out
+            </Button>
             {nav.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
+                aria-current={pathname === to ? 'page' : undefined}
                 className={`nav-link ${pathname === to ? 'active' : ''}`}
                 onClick={() => setMenuOpen(false)}
               >
@@ -205,15 +298,8 @@ export function AppShell() {
         <main className="page-content">
           <Outlet />
         </main>
-        <nav className="bottom-nav">
-          {nav.slice(0, 4).map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className={pathname === to ? 'active' : ''}>
-              <Icon size={19} />
-              <small>{label === 'Overview' ? 'Home' : label}</small>
-            </Link>
-          ))}
-        </nav>
       </div>
+      {billOpen && <BillDialog key={homeId} onClose={() => setBillOpen(false)} />}
       <HomeDialog open={homeOpen} onClose={() => setHomeOpen(false)} />
     </div>
   )

@@ -83,24 +83,6 @@ export function DashboardSkeleton() {
   )
 }
 
-export function BalancesSkeleton() {
-  return (
-    <div className="page-wrap" role="status" aria-label="Loading balances" aria-busy="true">
-      <PageHeadingSkeleton />
-      <div aria-hidden="true">
-        <div className="balance-summary">
-          <Skeleton className="size-10 rounded-lg" />
-          <Skeleton className="h-7 w-40" />
-        </div>
-        <div className="content-card">
-          <Skeleton className="h-5 w-40" />
-          <MemberListSkeleton />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function HouseholdSwitcherSkeleton() {
   return (
     <div role="status" aria-label="Loading households" aria-busy="true" className="flex-1">

@@ -13,16 +13,18 @@ export function Dialog({
   open,
   onClose,
   children,
+  className,
 }: {
   title: string
   description?: string
   open: boolean
   onClose: () => void
   children: ReactNode
+  className?: string
 }) {
   return (
     <ShadcnDialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
-      <DialogContent className="app-dialog-content">
+      <DialogContent className={`app-dialog-content ${className ?? ''}`}>
         <DialogHeader className="dialog-heading">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
