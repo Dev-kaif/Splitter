@@ -3,7 +3,6 @@ import {
   Activity,
   Check,
   ChevronDown,
-  CircleUserRound,
   House,
   LogOut,
   Menu,
@@ -32,7 +31,6 @@ const nav = [
   { to: '/bills', label: 'Bills', icon: ReceiptText },
   { to: '/balances', label: 'Balances', icon: Activity },
   { to: '/setup', label: 'Household', icon: Users },
-  { to: '/account', label: 'Account', icon: CircleUserRound },
 ] as const
 
 export function AppShell() {
@@ -169,9 +167,9 @@ export function AppShell() {
             {nav.find((item) => item.to === pathname)?.label ?? 'Bill details'}
           </div>
           <div className="topbar-right">
-            <Link to="/account" className="avatar-button" aria-label="Account">
+            <span className="avatar-button" role="img" aria-label={name}>
               {name.charAt(0).toUpperCase()}
-            </Link>
+            </span>
           </div>
         </header>
         {menuOpen && (
