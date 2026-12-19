@@ -1,4 +1,5 @@
 import { CircleUserRound, LogOut, ShieldCheck } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useSignOut } from '../../hooks/useSignOut'
 import { authClient } from '../../lib/auth/client'
 
@@ -33,14 +34,15 @@ export function AccountPage() {
           </span>
         </div>
         {user && (
-          <button
+          <Button
+            variant="outline"
             type="button"
-            className="button button-secondary account-signout"
+            className="button button-secondary account-signout h-auto"
             onClick={() => void signOut()}
             disabled={isSigningOut}
           >
             <LogOut size={16} /> Sign out
-          </button>
+          </Button>
         )}
       </section>
       <div className="integration-notice neutral">

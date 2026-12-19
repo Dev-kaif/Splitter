@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { IndianRupee, Users } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useBalances } from '../../hooks/useHouseholdQueries'
 import { formatINRPaise } from '../../lib/money'
 import { EmptyState } from '../EmptyState'
@@ -33,15 +34,16 @@ export function BalancesPage() {
     return (
       <div className="page-wrap">
         <p>Household unavailable</p>
-        <button
+        <Button
+          variant="outline"
           type="button"
-          className="button button-secondary"
+          className="button button-secondary h-auto"
           onClick={() =>
             void Promise.all([refreshHomes(), homeId ? refreshHome() : Promise.resolve()])
           }
         >
           Try again
-        </button>
+        </Button>
       </div>
     )
   }
@@ -98,13 +100,14 @@ export function BalancesPage() {
         ) : balances.isError ? (
           <div className="error-block">
             <p>Balances unavailable</p>
-            <button
+            <Button
+              variant="outline"
               type="button"
-              className="button button-secondary"
+              className="button button-secondary h-auto"
               onClick={() => void balances.refetch()}
             >
               Try again
-            </button>
+            </Button>
           </div>
         ) : balances.data.length === 0 ? (
           <EmptyState

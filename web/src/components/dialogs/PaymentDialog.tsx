@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { usePayShare } from '../../hooks/useMutations'
 import type { BillShare } from '../../lib/api/types'
 import { formatINRPaise } from '../../lib/money'
@@ -52,17 +53,23 @@ export function PaymentDialog({
         <strong>{share ? formatINRPaise(share.amountPaise) : ''}</strong>
       </div>
       <div className="dialog-actions">
-        <button type="button" className="button button-secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button
+        <Button
+          variant="outline"
           type="button"
-          className="button button-primary"
+          className="button button-secondary h-auto"
+          onClick={onClose}
+        >
+          Cancel
+        </Button>
+        <Button
+          variant="default"
+          type="button"
+          className="button button-primary h-auto"
           onClick={() => void pay()}
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Recording…' : 'Confirm payment'}
-        </button>
+        </Button>
       </div>
     </Dialog>
   )

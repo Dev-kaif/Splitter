@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { useCreateBill } from '../../hooks/useMutations'
 import type { CreatedBill } from '../../lib/api/types'
 import { parseRupeesToPaise } from '../../lib/money'
@@ -74,13 +75,14 @@ export function BillDialog({
           </div>
           <small>Enter rupees and paise, for example 1250.50.</small>
         </label>
-        <button
+        <Button
+          variant="default"
           type="submit"
-          className="button button-primary full-width"
+          className="button button-primary full-width h-auto"
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Creating…' : 'Create bill'}
-        </button>
+        </Button>
       </form>
     </Dialog>
   )

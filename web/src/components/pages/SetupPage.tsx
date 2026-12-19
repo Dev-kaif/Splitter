@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Check, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { useCreateHome, useCreateMember } from '../../hooks/useMutations'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
@@ -88,13 +89,14 @@ export function SetupPage() {
           ) : loadError ? (
             <div className="error-block">
               <p>Household unavailable</p>
-              <button
+              <Button
+                variant="ghost"
                 type="button"
-                className="inline-retry"
+                className="inline-retry h-auto"
                 onClick={() => void (homeId ? refreshHome() : refreshHomes())}
               >
                 Retry
-              </button>
+              </Button>
             </div>
           ) : home ? (
             <div className="created-home">
@@ -120,13 +122,14 @@ export function SetupPage() {
                   maxLength={100}
                 />
               </label>
-              <button
+              <Button
+                variant="default"
                 type="submit"
-                className="button button-primary"
+                className="button button-primary h-auto"
                 disabled={createHome.isPending}
               >
                 {createHome.isPending ? 'Creating…' : 'Create household'}
-              </button>
+              </Button>
             </form>
           )}
           <div className={`step-heading second-step ${home ? '' : 'muted'}`}>
@@ -150,14 +153,15 @@ export function SetupPage() {
                 placeholder="Enter a name"
                 maxLength={100}
               />
-              <button
+              <Button
+                variant="default"
                 type="submit"
-                className="button button-primary"
+                className="button button-primary h-auto"
                 disabled={createMemberMutation.isPending}
               >
                 <Plus size={16} />
                 {createMemberMutation.isPending ? 'Adding…' : 'Add member'}
-              </button>
+              </Button>
             </form>
           )}
           {home && (

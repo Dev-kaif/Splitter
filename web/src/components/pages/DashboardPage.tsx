@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, IndianRupee, Plus, ReceiptText, Sprout, Users } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useBalances, useBills } from '../../hooks/useHouseholdQueries'
 import { formatINRPaise } from '../../lib/money'
 import { EmptyState } from '../EmptyState'
@@ -59,15 +60,16 @@ export function DashboardPage() {
         </section>
         <div className="error-block">
           <p>Household unavailable</p>
-          <button
+          <Button
+            variant="outline"
             type="button"
-            className="button button-secondary"
+            className="button button-secondary h-auto"
             onClick={() =>
               void Promise.all([refreshHomes(), homeId ? refreshHome() : Promise.resolve()])
             }
           >
             Try again
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -178,13 +180,14 @@ export function DashboardPage() {
           ) : bills.isError ? (
             <div className="error-block">
               <p>Bills unavailable</p>
-              <button
+              <Button
+                variant="outline"
                 type="button"
-                className="button button-secondary"
+                className="button button-secondary h-auto"
                 onClick={() => void bills.refetch()}
               >
                 Try again
-              </button>
+              </Button>
             </div>
           ) : recentBills.length === 0 ? (
             <EmptyState
@@ -230,13 +233,14 @@ export function DashboardPage() {
           ) : balances.isError ? (
             <div className="error-block">
               <p>Balances unavailable</p>
-              <button
+              <Button
+                variant="outline"
                 type="button"
-                className="button button-secondary"
+                className="button button-secondary h-auto"
                 onClick={() => void balances.refetch()}
               >
                 Try again
-              </button>
+              </Button>
             </div>
           ) : balances.data.length === 0 ? (
             <EmptyState

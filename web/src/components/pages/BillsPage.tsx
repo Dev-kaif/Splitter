@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { CalendarDays, CircleAlert, Plus, ReceiptText, Users } from 'lucide-react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { useBills } from '../../hooks/useHouseholdQueries'
 import type { BillShare } from '../../lib/api/types'
 import { formatINRPaise } from '../../lib/money'
@@ -46,27 +47,29 @@ export function BillsPage() {
           <h1>Bills</h1>
           <p className="subheading">A shared record of the things that keep home running.</p>
         </div>
-        <button
+        <Button
+          variant="default"
           type="button"
-          className="button button-primary"
+          className="button button-primary h-auto"
           onClick={() => setDialogOpen(true)}
           disabled={!canCreateBill}
         >
           <Plus size={17} /> Add a bill
-        </button>
+        </Button>
       </section>
       {loadError ? (
         <div className="content-card">
           <p>Household unavailable</p>
-          <button
+          <Button
+            variant="outline"
             type="button"
-            className="button button-secondary"
+            className="button button-secondary h-auto"
             onClick={() =>
               void Promise.all([refreshHomes(), homeId ? refreshHome() : Promise.resolve()])
             }
           >
             Try again
-          </button>
+          </Button>
         </div>
       ) : loadingHome ? (
         <div className="content-card">
@@ -108,13 +111,14 @@ export function BillsPage() {
             ) : bills.isError ? (
               <div className="error-block">
                 <p>Bills unavailable</p>
-                <button
+                <Button
+                  variant="outline"
                   type="button"
-                  className="button button-secondary"
+                  className="button button-secondary h-auto"
                   onClick={() => void bills.refetch()}
                 >
                   Try again
-                </button>
+                </Button>
               </div>
             ) : bills.data.length === 0 ? (
               <EmptyState
@@ -127,13 +131,14 @@ export function BillsPage() {
                 }
                 action={
                   activeMembers.length > 0 && !home.archivedAt ? (
-                    <button
+                    <Button
+                      variant="outline"
                       type="button"
-                      className="button button-secondary"
+                      className="button button-secondary h-auto"
                       onClick={() => setDialogOpen(true)}
                     >
                       <Plus size={16} /> Create your first bill
-                    </button>
+                    </Button>
                   ) : !home.archivedAt ? (
                     <Link to="/setup" className="button button-secondary">
                       Add members
@@ -190,13 +195,14 @@ export function BillsPage() {
                                 <i /> Paid
                               </span>
                             ) : (
-                              <button
+                              <Button
+                                variant="outline"
                                 type="button"
-                                className="button button-small button-secondary"
+                                className="button button-small button-secondary h-auto"
                                 onClick={() => setPayment({ billId: bill.id, share })}
                               >
                                 Mark paid
-                              </button>
+                              </Button>
                             )}
                           </div>
                         )

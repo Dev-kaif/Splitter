@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { useSignOut } from '../hooks/useSignOut'
 import { authClient } from '../lib/auth/client'
 import { HomeDialog } from './dialogs/HomeDialog'
@@ -62,9 +63,10 @@ export function AppShell() {
           {homes?.length ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
-                  className="home-switcher-trigger"
+                  className="home-switcher-trigger h-auto justify-start"
                   aria-label={`Change household. Current household: ${home?.name ?? 'loading'}`}
                   disabled={isHomesPending}
                 >
@@ -73,7 +75,7 @@ export function AppShell() {
                     <small>Active household</small>
                   </span>
                   <ChevronDown size={16} aria-hidden="true" />
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 className="home-menu-content"
@@ -124,13 +126,19 @@ export function AppShell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button type="button" className="nav-link" onClick={() => setHomeOpen(true)}>
+          <Button
+            variant="ghost"
+            type="button"
+            className="nav-link h-auto justify-start"
+            onClick={() => setHomeOpen(true)}
+          >
             <Plus size={18} />
             <span>Create household</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
             type="button"
-            className="profile-chip"
+            className="profile-chip h-auto justify-start"
             onClick={() => void signOut()}
             disabled={isSigningOut}
           >
@@ -140,14 +148,15 @@ export function AppShell() {
               <small>Sign out</small>
             </span>
             <LogOut size={16} />
-          </button>
+          </Button>
         </div>
       </aside>
       <div className="main-column">
         <header className="topbar">
-          <button
+          <Button
+            variant="ghost"
             type="button"
-            className="mobile-brand"
+            className="mobile-brand h-auto"
             aria-label="Open navigation"
             onClick={() => setMenuOpen(!menuOpen)}
           >
@@ -155,7 +164,7 @@ export function AppShell() {
             <span>
               hearth<span className="brand-dot">.</span>
             </span>
-          </button>
+          </Button>
           <div className="topbar-title">
             {nav.find((item) => item.to === pathname)?.label ?? 'Bill details'}
           </div>
@@ -178,9 +187,10 @@ export function AppShell() {
                 {label}
               </Link>
             ))}
-            <button
+            <Button
+              variant="ghost"
               type="button"
-              className="nav-link"
+              className="nav-link h-auto justify-start"
               onClick={() => {
                 setMenuOpen(false)
                 setHomeOpen(true)
@@ -188,7 +198,7 @@ export function AppShell() {
             >
               <Plus size={18} />
               Create household
-            </button>
+            </Button>
           </div>
         )}
         <main className="page-content">
