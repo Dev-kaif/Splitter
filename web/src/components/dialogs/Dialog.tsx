@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import {
-  Dialog as ShadcnDialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  Dialog as ShadcnDialog,
 } from '@/components/ui/dialog'
 
 export function Dialog({

@@ -3,17 +3,17 @@ import {
   Activity,
   Check,
   ChevronDown,
-  House,
-  ReceiptText,
-  Users,
   CircleUserRound,
-  Plus,
+  House,
   LogOut,
   Menu,
+  Plus,
+  ReceiptText,
+  Users,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
+import { useState } from 'react'
 import { authClient } from '../lib/auth/client'
 import { HomeDialog } from './dialogs/HomeDialog'
 import { useHousehold } from './HouseholdContext'
@@ -125,11 +125,11 @@ export function AppShell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-link" onClick={() => setHomeOpen(true)}>
+          <button type="button" className="nav-link" onClick={() => setHomeOpen(true)}>
             <Plus size={18} />
             <span>Create household</span>
           </button>
-          <button className="profile-chip" onClick={() => void signOut()}>
+          <button type="button" className="profile-chip" onClick={() => void signOut()}>
             <span className="profile-avatar">{name.charAt(0).toUpperCase()}</span>
             <span className="profile-copy">
               <b>{name}</b>
@@ -142,6 +142,7 @@ export function AppShell() {
       <div className="main-column">
         <header className="topbar">
           <button
+            type="button"
             className="mobile-brand"
             aria-label="Open navigation"
             onClick={() => setMenuOpen(!menuOpen)}
@@ -174,6 +175,7 @@ export function AppShell() {
               </Link>
             ))}
             <button
+              type="button"
               className="nav-link"
               onClick={() => {
                 setMenuOpen(false)

@@ -2,11 +2,11 @@ import { request } from './client'
 import type {
   Balance,
   BalancesResponse,
-  BillsResponse,
   BillRecord,
+  BillsResponse,
   HomeDetails,
-  HomesResponse,
   HomeSummary,
+  HomesResponse,
 } from './types'
 
 export const getHomes = async (): Promise<HomeSummary[]> =>

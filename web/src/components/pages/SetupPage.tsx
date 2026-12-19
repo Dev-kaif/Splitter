@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Check, Plus, Users } from 'lucide-react'
+import { useState } from 'react'
 import { useCreateHome, useCreateMember } from '../../hooks/useMutations'
-import { useHousehold } from '../HouseholdContext'
 import { EmptyState } from '../EmptyState'
+import { useHousehold } from '../HouseholdContext'
 
 export function SetupPage() {
   const {
@@ -94,6 +94,7 @@ export function SetupPage() {
             <div className="form-error" role="alert">
               {loadError.message}
               <button
+                type="button"
                 className="inline-retry"
                 onClick={() => void (homeId ? refreshHome() : refreshHomes())}
               >
@@ -124,7 +125,11 @@ export function SetupPage() {
                   maxLength={100}
                 />
               </label>
-              <button className="button button-primary" disabled={createHome.isPending}>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={createHome.isPending}
+              >
                 {createHome.isPending ? 'Creating…' : 'Create household'}
               </button>
             </form>
@@ -150,7 +155,11 @@ export function SetupPage() {
                 placeholder="Enter a name"
                 maxLength={100}
               />
-              <button className="button button-primary" disabled={createMemberMutation.isPending}>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={createMemberMutation.isPending}
+              >
                 <Plus size={16} />
                 {createMemberMutation.isPending ? 'Adding…' : 'Add member'}
               </button>

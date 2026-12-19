@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { CircleUserRound, LogOut, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { authClient } from '../../lib/auth/client'
 
 export function AccountPage() {
@@ -46,6 +46,7 @@ export function AccountPage() {
         </div>
         {user && (
           <button
+            type="button"
             className="button button-secondary account-signout"
             onClick={() => void signOut()}
           >

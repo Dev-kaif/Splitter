@@ -1,9 +1,9 @@
 import { request } from './client'
 import type {
+  CreateBillInput,
   CreatedBill,
   CreatedHome,
   CreatedMember,
-  CreateBillInput,
   CreateHomeInput,
   CreateMemberInput,
   PaidShare,

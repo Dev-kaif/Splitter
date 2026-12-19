@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useCreateHome } from '../../hooks/useMutations'
 import { useHousehold } from '../HouseholdContext'
 import { Dialog } from './Dialog'
@@ -51,7 +51,11 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
             {error}
           </p>
         )}
-        <button className="button button-primary full-width" disabled={mutation.isPending}>
+        <button
+          type="submit"
+          className="button button-primary full-width"
+          disabled={mutation.isPending}
+        >
           {mutation.isPending ? 'Creating…' : 'Create household'}
         </button>
         <p className="form-footnote">You can add household members in the next step.</p>
