@@ -11,15 +11,19 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const { selectHome } = useHousehold()
   const navigate = useNavigate()
   const mutation = useCreateHome()
+  const cleanName = name.trim()
+  const isNameValid = cleanName.length > 0 && cleanName.length <= 100
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const value = name.trim()
-    if (!value || value.length > 100) {
+    if (mutation.isPending) return
+
+    if (!isNameValid) {
       toast.error('Enter a household name up to 100 characters.')
       return
     }
     try {
-      const home = await mutation.mutateAsync({ name: value })
+      const home = await mutation.mutateAsync({ name: cleanName })
       toast.success('Household created. Add the people who share expenses with you.')
       selectHome(home.id)
       setName('')
@@ -51,7 +55,7 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
           variant="default"
           type="submit"
           className="button button-primary full-width h-auto"
-          disabled={mutation.isPending}
+          disabled={!isNameValid || mutation.isPending}
         >
           {mutation.isPending ? 'Creating…' : 'Create household'}
         </Button>

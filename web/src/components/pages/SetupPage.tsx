@@ -25,15 +25,21 @@ export function SetupPage() {
   const [memberName, setMemberName] = useState('')
   const createHome = useCreateHome()
   const createMemberMutation = useCreateMember(homeId ?? '')
+  const cleanHomeName = homeName.trim()
+  const cleanMemberName = memberName.trim()
+  const isHomeNameValid = cleanHomeName.length > 0 && cleanHomeName.length <= 100
+  const isMemberNameValid = cleanMemberName.length > 0 && cleanMemberName.length <= 100
+
   const submitHome = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const name = homeName.trim()
-    if (!name || name.length > 100) {
+    if (createHome.isPending) return
+
+    if (!isHomeNameValid) {
       toast.error('Use a name between 1 and 100 characters.')
       return
     }
     try {
-      const created = await createHome.mutateAsync({ name })
+      const created = await createHome.mutateAsync({ name: cleanHomeName })
       selectHome(created.id)
       setHomeName('')
       toast.success('Household created. Add the people who share expenses with you.')
@@ -43,15 +49,16 @@ export function SetupPage() {
   }
   const submitMember = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const name = memberName.trim()
-    if (!name || name.length > 100) {
+    if (createMemberMutation.isPending) return
+
+    if (!isMemberNameValid) {
       toast.error('Use a name between 1 and 100 characters.')
       return
     }
     try {
-      await createMemberMutation.mutateAsync({ name })
+      await createMemberMutation.mutateAsync({ name: cleanMemberName })
       setMemberName('')
-      toast.success(`${name} added to ${home?.name}.`)
+      toast.success(`${cleanMemberName} added to ${home?.name}.`)
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : 'Could not add member.')
     }
@@ -126,7 +133,7 @@ export function SetupPage() {
                 variant="default"
                 type="submit"
                 className="button button-primary h-auto"
-                disabled={createHome.isPending}
+                disabled={!isHomeNameValid || createHome.isPending}
               >
                 {createHome.isPending ? 'Creating…' : 'Create household'}
               </Button>
@@ -157,7 +164,7 @@ export function SetupPage() {
                 variant="default"
                 type="submit"
                 className="button button-primary h-auto"
-                disabled={createMemberMutation.isPending}
+                disabled={!isMemberNameValid || !homeId || createMemberMutation.isPending}
               >
                 <Plus size={16} />
                 {createMemberMutation.isPending ? 'Adding…' : 'Add member'}
