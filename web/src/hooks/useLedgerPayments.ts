@@ -6,7 +6,6 @@ import { householdKeys } from './useHouseholdQueries'
 
 type ShareTarget = { billId: string; shareId: string }
 type PaymentResponse = {
-  eventId?: string
   changes: (ShareTarget & { paidAt: string | null; changed: boolean })[]
 }
 
@@ -51,11 +50,7 @@ export function useLedgerPayments(homeId: string | undefined) {
         toast.success(count === 1 ? 'Payment undone' : 'Selected payments undone')
         return
       }
-      const { eventId } = result
-      toast.success(count === 1 ? 'Share marked paid' : `${count} shares marked paid`, {
-        action: eventId ? { label: 'Undo', onClick: () => undo(eventId) } : undefined,
-        duration: 6000,
-      })
+      toast.success(count === 1 ? 'Share marked paid' : `${count} shares marked paid`)
     },
     onError: (error, attempt) => {
       if (error instanceof ApiError && error.status >= 400 && error.status < 500) {

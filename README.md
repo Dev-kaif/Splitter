@@ -130,7 +130,7 @@ The API scopes the key to the signed-in user and stores a SHA-256 fingerprint of
 
 That distinction matters after Undo. If a delayed retry of Mark paid arrives after the payment was undone, the API returns the original payment response without marking the share paid again. The browser keeps the submission key consistent across automatic retries and refreshes bill data after successful mutations.
 
-Undo targets a **payment event ID**. Batch payments record a parent event and an event for each changed share. The toast can undo the batch, while the Bills detail panel can undo specific selected shares. A repeated Undo has no additional effect, and an old event cannot undo a later payment for the same share. Batch Undo commits all selected events in one transaction. Batch payment and Undo responses report each covered share and a `changed` flag.
+Undo targets a **payment event ID**. Batch payments record a parent event and an event for each changed share. You can undo a payment from Recent activity on Home or undo selected paid shares in the Bills detail panel. A repeated Undo has no additional effect, and an old event cannot undo a later payment for the same share. Batch Undo commits all selected events in one transaction. Batch payment and Undo responses report each covered share and a `changed` flag.
 
 Older single payments that were already undone before full response caching was added may return `409` on retry. The legacy record prevents the payment from being reapplied, but it has no original response to replay.
 
