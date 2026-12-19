@@ -12,12 +12,19 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { useState } from 'react'
 import { useSignOut } from '../hooks/useSignOut'
 import { authClient } from '../lib/auth/client'
 import { HomeDialog } from './dialogs/HomeDialog'
 import { useHousehold } from './HouseholdContext'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
 
 const nav = [
   { to: '/dashboard', label: 'Overview', icon: House },
@@ -53,8 +60,8 @@ export function AppShell() {
         <div className="home-switcher">
           <span className="home-avatar">{home?.name.charAt(0).toUpperCase() ?? 'H'}</span>
           {homes?.length ? (
-            <DropdownMenuPrimitive.Root>
-              <DropdownMenuPrimitive.Trigger asChild>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   className="home-switcher-trigger"
@@ -67,42 +74,38 @@ export function AppShell() {
                   </span>
                   <ChevronDown size={16} aria-hidden="true" />
                 </button>
-              </DropdownMenuPrimitive.Trigger>
-              <DropdownMenuPrimitive.Portal>
-                <DropdownMenuPrimitive.Content
-                  className="home-menu-content"
-                  align="start"
-                  sideOffset={8}
-                  aria-label="Households"
-                >
-                  <DropdownMenuPrimitive.Label className="home-menu-label">
-                    SWITCH HOUSEHOLD
-                  </DropdownMenuPrimitive.Label>
-                  <DropdownMenuPrimitive.Separator className="home-menu-separator" />
-                  {homes.map((item) => {
-                    const isSelected = item.id === homeId
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className="home-menu-content"
+                align="start"
+                sideOffset={8}
+                aria-label="Households"
+              >
+                <DropdownMenuLabel className="home-menu-label">SWITCH HOUSEHOLD</DropdownMenuLabel>
+                <DropdownMenuSeparator className="home-menu-separator" />
+                {homes.map((item) => {
+                  const isSelected = item.id === homeId
 
-                    return (
-                      <DropdownMenuPrimitive.Item
-                        key={item.id}
-                        className="home-menu-item"
-                        onSelect={() => selectHome(item.id)}
-                        aria-current={isSelected ? 'true' : undefined}
-                      >
-                        <span className="home-menu-avatar" aria-hidden="true">
-                          {item.name.charAt(0).toUpperCase()}
-                        </span>
-                        <span className="home-menu-item-copy">
-                          <b>{item.name}</b>
-                          {isSelected && <small>Current household</small>}
-                        </span>
-                        {isSelected && <Check size={16} aria-hidden="true" />}
-                      </DropdownMenuPrimitive.Item>
-                    )
-                  })}
-                </DropdownMenuPrimitive.Content>
-              </DropdownMenuPrimitive.Portal>
-            </DropdownMenuPrimitive.Root>
+                  return (
+                    <DropdownMenuItem
+                      key={item.id}
+                      className="home-menu-item"
+                      onSelect={() => selectHome(item.id)}
+                      aria-current={isSelected ? 'true' : undefined}
+                    >
+                      <span className="home-menu-avatar" aria-hidden="true">
+                        {item.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="home-menu-item-copy">
+                        <b>{item.name}</b>
+                        {isSelected && <small>Current household</small>}
+                      </span>
+                      {isSelected && <Check size={16} aria-hidden="true" />}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             <Link to="/setup" className="home-select-wrap">
               <b>{isHomesPending ? 'Loading homes…' : 'No household'}</b>
