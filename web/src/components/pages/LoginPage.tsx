@@ -1,5 +1,4 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '../../lib/auth/client'
 import { AuthFrame } from '../public/AuthFrame'
+import { PasswordInput } from '../public/PasswordInput'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -45,9 +45,14 @@ export function LoginPage() {
 
   return (
     <AuthFrame
-      eyebrow="WELCOME BACK"
-      title="Good to have you home."
-      description="Sign in to pick up right where your household left off."
+      mode="login"
+      title={
+        <>
+          Good to have you
+          <em>home.</em>
+        </>
+      }
+      description="Pick up right where your household left off."
       footer={
         <>
           New to hearth? <Link to="/signup">Create an account</Link>
@@ -75,13 +80,9 @@ export function LoginPage() {
               />
             </div>
             <div className="auth-field">
-              <div className="auth-label-row">
-                <Label htmlFor="login-password">Password</Label>
-                <span>At least 8 characters</span>
-              </div>
-              <Input
+              <Label htmlFor="login-password">Password</Label>
+              <PasswordInput
                 id="login-password"
-                type="password"
                 autoComplete="current-password"
                 placeholder="Your password"
                 value={password}
@@ -93,8 +94,7 @@ export function LoginPage() {
               />
             </div>
             <Button type="submit" className="auth-submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in…' : 'Sign in'}
-              {!isSubmitting ? <ArrowRight /> : null}
+              {isSubmitting ? 'Signing in…' : 'Log in'}
             </Button>
           </form>
         </CardContent>

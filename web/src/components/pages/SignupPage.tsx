@@ -1,5 +1,4 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -8,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '../../lib/auth/client'
 import { AuthFrame } from '../public/AuthFrame'
+import { PasswordInput } from '../public/PasswordInput'
 
 export function SignupPage() {
   const navigate = useNavigate()
@@ -41,7 +41,7 @@ export function SignupPage() {
 
       toast.success('Account created. Welcome to hearth!')
       await refetch()
-      await navigate({ to: '/setup' })
+      await navigate({ to: '/people' })
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : 'Unable to reach the sign-up service.')
     } finally {
@@ -51,9 +51,14 @@ export function SignupPage() {
 
   return (
     <AuthFrame
-      eyebrow="MAKE YOURSELF AT HOME"
-      title="Let’s make sharing simpler."
-      description="Create your account, then set up the home you share."
+      mode="signup"
+      title={
+        <>
+          Let’s make
+          <br />
+          sharing <em>simpler.</em>
+        </>
+      }
       footer={
         <>
           Already have an account? <Link to="/login">Log in</Link>
@@ -95,9 +100,8 @@ export function SignupPage() {
             </div>
             <div className="auth-field">
               <Label htmlFor="signup-password">Password</Label>
-              <Input
+              <PasswordInput
                 id="signup-password"
-                type="password"
                 autoComplete="new-password"
                 placeholder="At least 8 characters"
                 value={password}
@@ -110,9 +114,8 @@ export function SignupPage() {
             </div>
             <div className="auth-field">
               <Label htmlFor="signup-confirm-password">Confirm password</Label>
-              <Input
+              <PasswordInput
                 id="signup-confirm-password"
-                type="password"
                 autoComplete="new-password"
                 placeholder="Enter your password again"
                 value={confirmPassword}
@@ -125,7 +128,6 @@ export function SignupPage() {
             </div>
             <Button type="submit" className="auth-submit" disabled={isSubmitting}>
               {isSubmitting ? 'Creating account…' : 'Create account'}
-              {!isSubmitting ? <ArrowRight /> : null}
             </Button>
           </form>
         </CardContent>
