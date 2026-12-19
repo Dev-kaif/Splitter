@@ -70,3 +70,22 @@ describe('create a bill', () => {
     expect(bill.status).toBe(404)
   })
 })
+
+it('creates one bill for concurrent retries and rejects the same key with another body', async () => {
+  const { homeId } = await createHome(['Asha'])
+  const path = `/api/homes/${homeId}/bills`
+  const headers = { 'Idempotency-Key': crypto.randomUUID() }
+  const body = { title: 'Water', totalPaise: 100 }
+  const [first, retry] = await Promise.all([
+    call('POST', path, { headers, body }),
+    call('POST', path, { headers, body }),
+  ])
+
+  expect(first.status).toBe(201)
+  expect(retry).toEqual(first)
+  expect((await call('POST', path, { headers, body: { ...body, totalPaise: 200 } })).status).toBe(
+    422,
+  )
+  const result = await call<{ bills: unknown[] }>('GET', path)
+  expect(result.body.bills).toHaveLength(1)
+})

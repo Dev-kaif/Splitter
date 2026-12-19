@@ -1,11 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import type { ClientSession } from 'mongodb'
-import { client, db } from '../db.js'
+import { db } from '../db.js'
 import { BillModel } from '../models/bill.js'
+import { PaymentKeyModel } from '../models/payment-key.js'
 import type { Bill } from '../types.js'
 import { ApiError } from './error-handler.js'
+import { publicShare } from './responses.js'
 
-export type ShareTarget = { billId: string; shareId: string }
+type ShareTarget = { billId: string; shareId: string }
 
 type PaymentResult = ShareTarget & {
   paidAt: string | null
@@ -13,264 +15,179 @@ type PaymentResult = ShareTarget & {
   paymentEventId: string | null
 }
 type PaymentResponse = { eventId: string; changes: PaymentResult[] }
-type PaymentEvent = {
+export type PaymentEvent = {
   _id: string
   ownerId: string
   shares: ShareTarget[]
   undone: boolean
   shareEventIds?: string[]
-  parentEventId?: string
 }
 
 export const paymentEvents = db.collection<PaymentEvent>('paymentEvents')
 
-export const paymentRequests = db.collection<{
-  _id: string
-  hash: string
-  expiresAt: Date
-  response: PaymentResponse
-}>('paymentRequests')
+async function loadShares(ownerId: string, targets: ShareTarget[], session: ClientSession) {
+  const billIds = [...new Set(targets.map(({ billId }) => billId))]
+  const bills = await BillModel.find({ _id: { $in: billIds }, ownerId }).session(session)
+  const billById = new Map(bills.map((bill) => [bill._id, bill]))
 
-export async function withPaymentKey(
-  ownerId: string,
-  key: string,
-  operation: string,
-  body: unknown,
-  apply: (session: ClientSession) => Promise<PaymentResponse>,
-) {
-  const id = JSON.stringify([ownerId, key])
-  const hash = createHash('sha256')
-    .update(JSON.stringify([operation, body]))
-    .digest('hex')
-
-  function replay(record: { hash: string; response: PaymentResponse }) {
-    if (record.hash !== hash)
-      throw new ApiError(422, 'Idempotency key was used for another request')
-    return record.response
-  }
-
-  try {
-    return await client.withSession((session) =>
-      session.withTransaction(async () => {
-        const existing = await paymentRequests.findOne({ _id: id }, { session })
-        if (existing) return replay(existing)
-
-        const response = await apply(session)
-        await paymentRequests.insertOne(
-          {
-            _id: id,
-            hash,
-            response,
-            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          },
-          { session },
-        )
-        return response
-      }),
-    )
-  } catch (error) {
-    // Concurrent requests that touch disjoint shares can race on the unique request ID.
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
-      const committed = await paymentRequests.findOne({ _id: id })
-      if (committed) return replay(committed)
-    }
-    throw error
-  }
+  return targets.map((target) => {
+    const bill = billById.get(target.billId)
+    const share = bill?.shares.find(({ id }) => id === target.shareId)
+    if (!bill || !share) throw new ApiError(404, 'Share not found')
+    return { target, bill, share }
+  })
 }
 
-export async function applyPaymentEvent(
+export async function paySingleShare(
   ownerId: string,
-  operation: { shares: ShareTarget[] } | { undoEventId: string },
+  target: ShareTarget,
+  key: string,
   session: ClientSession,
-): Promise<PaymentResponse> {
-  const undo = 'undoEventId' in operation
-  const eventId = undo ? operation.undoEventId : randomUUID()
-  const event = undo ? await paymentEvents.findOne({ _id: eventId, ownerId }, { session }) : null
-  if (undo && !event) throw new ApiError(404, 'Payment event not found')
-  const targets = 'shares' in operation ? operation.shares : (event?.shares ?? [])
+) {
+  const records = await loadShares(ownerId, [target], session)
+  const record = records[0]
+  if (!record) throw new ApiError(404, 'Share not found')
+  const { share } = record
 
-  if (!undo && targets.length > 1) {
-    const paidStates = await Promise.all(
-      targets.map(async (target) => {
-        const bill = await BillModel.findOne({ _id: target.billId, ownerId }).session(session)
-        const share = bill?.shares.find((share) => share.id === target.shareId)
-        if (!bill || !share) throw new ApiError(404, 'Share not found')
-        return Boolean(share.paidAt)
-      }),
-    )
-
-    if (paidStates.some(Boolean) && paidStates.some((paid) => !paid)) {
-      throw new ApiError(409, 'A payment batch cannot mix paid and pending shares')
+  // Prevent a retry from before the upgrade from applying after an undo.
+  const legacy = await PaymentKeyModel.findById(key).session(session).lean()
+  if (legacy?.billId === target.billId && legacy.shareId === target.shareId) {
+    if (share.paidAt && share.idempotencyKey === key) {
+      return { ...publicShare(share), billId: target.billId }
     }
+    throw new ApiError(409, 'The original payment is no longer available for replay')
+  }
+  if (legacy && (await BillModel.exists({ _id: legacy.billId, ownerId }).session(session))) {
+    throw new ApiError(422, 'Idempotency key was used for another request')
   }
 
-  const changes: PaymentResult[] = []
-  const changedShares: ShareTarget[] = []
+  if (share.amountPaise === 0) throw new ApiError(409, 'This share has no payment due')
+  await markSharesPaid(ownerId, records, session, key)
+  return { ...publicShare(share), billId: target.billId }
+}
+
+export async function payShares(ownerId: string, targets: ShareTarget[], session: ClientSession) {
+  const records = await loadShares(ownerId, targets, session)
+  return markSharesPaid(ownerId, records, session)
+}
+
+async function markSharesPaid(
+  ownerId: string,
+  records: Awaited<ReturnType<typeof loadShares>>,
+  session: ClientSession,
+  singleKey?: string,
+): Promise<PaymentResponse> {
+  const hasPaid = records.some(({ share }) => share.amountPaise > 0 && share.paidAt)
+  const hasPending = records.some(({ share }) => share.amountPaise > 0 && !share.paidAt)
+  if (hasPaid && singleKey) throw new ApiError(409, 'Share has already been paid')
+  if (hasPaid && hasPending) {
+    throw new ApiError(409, 'A payment batch cannot mix paid and pending shares')
+  }
+
+  const eventId = randomUUID()
   const now = new Date().toISOString()
-
-  const childEvents: PaymentEvent[] = []
-  const shareEventIds: string[] = []
-
-  for (const [index, target] of targets.entries()) {
-    const bill = await BillModel.findOne({ _id: target.billId, ownerId }).session(session)
-    const share = bill?.shares.find((share) => share.id === target.shareId)
-    if (!bill || !share) throw new ApiError(404, 'Share not found')
-
-    const shareEventId = undo ? (event?.shareEventIds?.[index] ?? eventId) : undefined
-    const shareEvent =
-      undo && shareEventId !== eventId
-        ? await paymentEvents.findOne({ _id: shareEventId, ownerId }, { session })
-        : event
-    const changed = undo
-      ? !event?.undone && !shareEvent?.undone && share.paymentEventId === shareEventId
-      : !share.paidAt
-
+  const changedBills = new Set<(typeof records)[number]['bill']>()
+  const events: PaymentEvent[] = []
+  const changes = records.map(({ target, bill, share }) => {
+    const changed = share.amountPaise > 0 && !share.paidAt
     if (changed) {
-      share.paidAt = undo ? null : now
-      share.idempotencyKey = undo ? undefined : randomUUID()
-      if (undo) {
-        share.paymentEventId = undefined
-      } else {
-        const newShareEventId = randomUUID()
-        share.paymentEventId = newShareEventId
-        shareEventIds.push(newShareEventId)
-        childEvents.push({
-          _id: newShareEventId,
-          ownerId,
-          shares: [target],
-          undone: false,
-          parentEventId: eventId,
-        })
-      }
-      await bill.save({ session })
-      changedShares.push(target)
+      const shareEventId = singleKey ? eventId : randomUUID()
+      share.paidAt = now
+      share.idempotencyKey = singleKey ?? shareEventId
+      share.paymentEventId = shareEventId
+      changedBills.add(bill)
+      events.push({
+        _id: shareEventId,
+        ownerId,
+        shares: [target],
+        undone: false,
+      })
     }
+    return paymentResult(target, share, changed)
+  })
 
-    changes.push({
-      ...target,
-      paidAt: share.paidAt ?? null,
-      changed,
-      paymentEventId: share.paymentEventId ?? null,
+  for (const bill of changedBills) await bill.save({ session })
+  if (!singleKey) {
+    events.push({
+      _id: eventId,
+      ownerId,
+      shares: events.flatMap((event) => event.shares),
+      shareEventIds: events.map((event) => event._id),
+      undone: false,
     })
   }
-
-  if (!undo) {
-    if (childEvents.length) await paymentEvents.insertMany(childEvents, { session })
-    await paymentEvents.insertOne(
-      {
-        _id: eventId,
-        ownerId,
-        shares: changedShares,
-        shareEventIds,
-        undone: false,
-      },
-      { session },
-    )
-  } else {
-    if (event?.shareEventIds?.length) {
-      await paymentEvents.updateMany(
-        { _id: { $in: event.shareEventIds }, ownerId },
-        { $set: { undone: true } },
-        { session },
-      )
-    }
-    if (!event?.undone) {
-      await paymentEvents.updateOne(
-        { _id: eventId, ownerId },
-        { $set: { undone: true } },
-        { session },
-      )
-    }
-  }
-
+  if (events.length) await paymentEvents.insertMany(events, { session })
   return { eventId, changes }
 }
 
-export async function splitGroupedPaymentEvents() {
-  for await (const candidate of paymentEvents.find({
-    shareEventIds: { $exists: false },
-    'shares.1': { $exists: true },
-  })) {
-    if (candidate.shares.length < 2) continue
-
-    await client.withSession((session) =>
-      session.withTransaction(async () => {
-        const event = await paymentEvents.findOne({ _id: candidate._id }, { session })
-        if (!event || event.shareEventIds || event.shares.length < 2) return
-
-        const childEvents: PaymentEvent[] = []
-        const shareEventIds: string[] = []
-
-        for (const target of event.shares) {
-          const bill = await BillModel.findOne({
-            _id: target.billId,
-            ownerId: event.ownerId,
-          }).session(session)
-          const share = bill?.shares.find((share) => share.id === target.shareId)
-          if (!bill || !share) {
-            throw new ApiError(404, 'Payment event references a missing share')
-          }
-
-          const shareEventId = randomUUID()
-          const isCurrentPayment = share.paymentEventId === event._id
-          if (isCurrentPayment) {
-            share.paymentEventId = shareEventId
-            await bill.save({ session })
-          }
-
-          shareEventIds.push(shareEventId)
-          childEvents.push({
-            _id: shareEventId,
-            ownerId: event.ownerId,
-            shares: [target],
-            undone: event.undone || !isCurrentPayment,
-            parentEventId: event._id,
-          })
-        }
-
-        await paymentEvents.insertMany(childEvents, { session })
-        await paymentEvents.updateOne(
-          { _id: event._id, ownerId: event.ownerId },
-          { $set: { shareEventIds } },
-          { session },
-        )
-      }),
-    )
+function paymentResult(target: ShareTarget, share: Bill['shares'][number], changed: boolean) {
+  return {
+    ...target,
+    paidAt: share.paidAt ?? null,
+    changed,
+    paymentEventId: share.paymentEventId ?? null,
   }
 }
 
-// Older payments have no batch identity, so each recorded share gets its own event.
-export async function attachLegacyPaymentEvents() {
-  const missingEvent = { paidAt: { $type: 'string' }, paymentEventId: { $exists: false } }
-  const bills = db.collection<Bill>('bills')
+export async function undoPayments(
+  ownerId: string,
+  eventIds: string[],
+  session: ClientSession,
+): Promise<PaymentResult[]> {
+  const events = await paymentEvents
+    .find({ _id: { $in: eventIds }, ownerId }, { session })
+    .toArray()
+  const eventsById = new Map(events.map((event) => [event._id, event]))
+  if (events.length !== eventIds.length) throw new ApiError(404, 'Payment event not found')
 
-  for await (const candidate of bills.find(
-    { shares: { $elemMatch: missingEvent } },
-    { projection: { _id: 1 } },
-  )) {
-    await client.withSession((session) =>
-      session.withTransaction(async () => {
-        const bill = await bills.findOne({ _id: candidate._id }, { session })
-        if (!bill) return
+  const eventIdsToUndo = new Set<string>()
+  const coveredShares = new Map<string, { target: ShareTarget; activeEventIds: Set<string> }>()
+  for (const eventId of eventIds) {
+    const event = eventsById.get(eventId)
+    if (!event) throw new ApiError(404, 'Payment event not found')
+    if (!event.undone) eventIdsToUndo.add(eventId)
 
-        const events = []
-        for (const share of bill.shares) {
-          if (!share.paidAt || share.paymentEventId) continue
+    for (const [index, target] of event.shares.entries()) {
+      const key = JSON.stringify([target.billId, target.shareId])
+      const entry = coveredShares.get(key) ?? { target, activeEventIds: new Set<string>() }
+      if (!event.undone) {
+        const shareEventId = event.shareEventIds?.[index] ?? eventId
+        entry.activeEventIds.add(shareEventId)
+        eventIdsToUndo.add(shareEventId)
+      }
+      coveredShares.set(key, entry)
+    }
+  }
 
-          const eventId = randomUUID()
-          share.paymentEventId = eventId
-          events.push({
-            _id: eventId,
-            ownerId: bill.ownerId,
-            shares: [{ billId: bill._id, shareId: share.id }],
-            undone: false,
-          })
-        }
+  const entries = [...coveredShares.values()]
+  const records = await loadShares(
+    ownerId,
+    entries.map(({ target }) => target),
+    session,
+  )
+  const changedBills = new Set<(typeof records)[number]['bill']>()
+  const changes = records.map(({ target, bill, share }, index) => {
+    const changed = Boolean(
+      share.paidAt &&
+      share.paymentEventId &&
+      entries[index]?.activeEventIds.has(share.paymentEventId),
+    )
+    if (changed) {
+      share.paidAt = null
+      share.idempotencyKey = undefined
+      share.paymentEventId = undefined
+      changedBills.add(bill)
+    }
+    return paymentResult(target, share, changed)
+  })
 
-        if (!events.length) return
-        await paymentEvents.insertMany(events, { session })
-        await bills.updateOne({ _id: bill._id }, { $set: { shares: bill.shares } }, { session })
-      }),
+  for (const bill of changedBills) await bill.save({ session })
+  if (eventIdsToUndo.size) {
+    await paymentEvents.updateMany(
+      { _id: { $in: [...eventIdsToUndo] }, ownerId, undone: false },
+      { $set: { undone: true } },
+      { session },
     )
   }
+  return changes
 }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Bill as BillDocument } from '../src/types.js'
+import type { Bill as BillDocument, Home } from '../src/types.js'
 import { type Bill, call, createHome } from './helpers'
 
 it('splits selected members in household order and reverses recorded payments', async () => {
@@ -139,8 +139,8 @@ it('splits old grouped payment events so each share can be undone independently'
   const groupEventId = crypto.randomUUID()
   const { BillModel } = await import('../src/models/bill.js')
   const { HomeModel } = await import('../src/models/home.js')
-  const { paymentEvents, splitGroupedPaymentEvents } =
-    await import('../src/utils/payment-events.js')
+  const { paymentEvents } = await import('../src/utils/payment-events.js')
+  const { splitGroupedPaymentEvents } = await import('../src/utils/migrate-payment-events.js')
   const paidAt = new Date().toISOString()
   await BillModel.updateOne(
     { _id: bill.body.id },
@@ -212,7 +212,7 @@ it('gives previously recorded payments an event ID without changing their paid t
   if (!share) throw new Error('Missing test share')
 
   const { BillModel } = await import('../src/models/bill.js')
-  const { attachLegacyPaymentEvents } = await import('../src/utils/payment-events.js')
+  const { attachLegacyPaymentEvents } = await import('../src/utils/migrate-payment-events.js')
   const paidAt = '2026-12-19T12:00:00.000Z'
   const { db } = await import('../src/db.js')
   await db.collection<BillDocument>('bills').updateOne(
@@ -236,4 +236,117 @@ it('gives previously recorded payments an event ID without changing their paid t
   })
   expect(undone.status).toBe(200)
   expect(undone.body.changes[0]?.changed).toBe(true)
+})
+
+it('replays a single payment after undo and rejects reuse across payment routes', async () => {
+  const { homeId } = await createHome(['Asha'])
+  const bill = await call<Bill>('POST', `/api/homes/${homeId}/bills`, {
+    body: { title: 'Internet', totalPaise: 100 },
+  })
+  const shareId = bill.body.shares[0]?.id
+  const path = `/api/bills/${bill.body.id}/shares/${shareId}/pay`
+  const headers = { 'Idempotency-Key': crypto.randomUUID() }
+  const first = await call<{ paymentEventId: string }>('POST', path, { headers })
+
+  expect(first.status).toBe(200)
+  expect(
+    (
+      await call('POST', '/api/shares/undo', {
+        headers,
+        body: { eventId: first.body.paymentEventId },
+      })
+    ).status,
+  ).toBe(422)
+  expect(
+    (
+      await call('POST', '/api/shares/undo', {
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: { eventId: first.body.paymentEventId },
+      })
+    ).status,
+  ).toBe(200)
+  expect(await call('POST', path, { headers })).toEqual(first)
+
+  const current = await call<{ bills: Bill[] }>('GET', `/api/homes/${homeId}/bills`)
+  expect(current.body.bills[0]?.shares[0]?.paidAt).toBeNull()
+})
+
+it('validates every undo target before applying a batch and replays the successful result', async () => {
+  const { homeId } = await createHome(['Asha', 'Ben'])
+  const bill = await call<Bill>('POST', `/api/homes/${homeId}/bills`, {
+    body: { title: 'Internet', totalPaise: 100 },
+  })
+  const pay = await call<{ changes: { paymentEventId: string }[] }>('POST', '/api/shares/pay', {
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: bill.body.shares.map(({ id }) => ({ billId: bill.body.id, shareId: id })),
+  })
+  const eventIds = pay.body.changes.map(({ paymentEventId }) => paymentEventId)
+  const headers = { 'Idempotency-Key': crypto.randomUUID() }
+  const undo = (ids: string[]) =>
+    call<{ changes: { changed: boolean }[] }>('POST', '/api/shares/undo-batch', {
+      headers,
+      body: { eventIds: ids },
+    })
+
+  expect((await undo([...eventIds, crypto.randomUUID()])).status).toBe(404)
+  const [first, retry] = await Promise.all([undo(eventIds), undo(eventIds)])
+  expect(first.status).toBe(200)
+  expect(first.body.changes.map(({ changed }) => changed)).toEqual([true, true])
+  expect(retry).toEqual(first)
+})
+
+it('keeps zero-paise shares in the split without recording payments for them', async () => {
+  const { homeId } = await createHome(['Asha', 'Ben'])
+  const bill = await call<Bill>('POST', `/api/homes/${homeId}/bills`, {
+    body: { title: 'Remainder', totalPaise: 1 },
+  })
+  expect(bill.body.shares.map(({ amountPaise }) => amountPaise)).toEqual([1, 0])
+  const pay = await call<{ changes: { changed: boolean; paidAt: string | null }[] }>(
+    'POST',
+    '/api/shares/pay',
+    {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: bill.body.shares.map(({ id }) => ({ billId: bill.body.id, shareId: id })),
+    },
+  )
+  expect(pay.status).toBe(200)
+  expect(pay.body.changes.map(({ changed }) => changed)).toEqual([true, false])
+  expect(pay.body.changes[1]?.paidAt).toBeNull()
+})
+
+it('migrates legacy amounts on startup without changing numeric values or losing shares', async () => {
+  const { homeId } = await createHome(['Asha', 'Ben'])
+  const { db, initializeDatabase } = await import('../src/db.js')
+  const billId = crypto.randomUUID()
+  const createdAt = new Date().toISOString()
+  const home = await db.collection<Home>('homes').findOne({ _id: homeId })
+  if (!home) throw new Error('Missing test home')
+  type LegacyShare = Omit<BillDocument['shares'][number], 'amountPaise'> & { amountCents: number }
+  type LegacyBill = Omit<BillDocument, 'totalPaise' | 'shares'> & {
+    totalCents: number
+    shares: LegacyShare[]
+  }
+  await db.collection<LegacyBill>('bills').insertOne({
+    _id: billId,
+    homeId,
+    ownerId: home.ownerId,
+    title: 'Legacy water bill',
+    totalCents: 101,
+    createdAt,
+    shares: home.members.map(({ id, name }, index) => ({
+      id: crypto.randomUUID(),
+      memberId: id,
+      memberName: name,
+      amountCents: 51 - index,
+      paidAt: null,
+    })),
+  })
+
+  await initializeDatabase()
+  const path = `/api/homes/${homeId}/bills`
+  const first = await call<{ bills: Bill[] }>('GET', path)
+  expect(first.body.bills[0]?.totalPaise).toBe(101)
+  expect(first.body.bills[0]?.shares.map(({ amountPaise }) => amountPaise)).toEqual([51, 50])
+  await initializeDatabase()
+  expect(await call('GET', path)).toEqual(first)
 })

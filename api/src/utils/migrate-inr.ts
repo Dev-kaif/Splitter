@@ -32,5 +32,6 @@ export async function migrateBillAmountsToINR(db: Db) {
       },
       { $unset: 'totalCents' },
     ],
+    { writeConcern: { w: 'majority' } },
   )
 }

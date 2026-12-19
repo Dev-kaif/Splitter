@@ -135,7 +135,7 @@ describe('concurrent payments', () => {
     const bill = await createBill(homeId, 100)
     const key = crypto.randomUUID()
     const results = await Promise.all(bill.body.shares.map((s) => pay(bill.body.id, s.id, key)))
-    expect(results.map((result) => result.status).sort()).toEqual([200, 409])
+    expect(results.map((result) => result.status).sort()).toEqual([200, 422])
     expect(
       (await balances(homeId)).body.balances.reduce((sum, b) => sum + b.outstandingPaise, 0),
     ).toBe(50)
