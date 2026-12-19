@@ -1,8 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
+import { House } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCreateHome } from '../../hooks/useMutations'
+import { HouseholdNameSuggestions } from '../HouseholdNameSuggestions'
 import { useHousehold } from '../HouseholdContext'
 import { Dialog } from './Dialog'
 
@@ -37,29 +39,30 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
     <Dialog
       open={open}
       onClose={onClose}
+      className="ledger-house-dialog"
       title="Create a household"
-      description="Start a shared space for the people and bills you live with."
+      description="Give your household a name. You can add the people you split bills with next."
+      icon={<House size={24} />}
     >
-      <form className="form-stack" onSubmit={submit}>
-        <label>
-          Household name
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Maple Street Flat"
-            maxLength={100}
-          />
-        </label>
+      <form className="ledger-house-dialog-form" onSubmit={submit}>
+        <label htmlFor="new-household-name">Household name</label>
+        <input
+          id="new-household-name"
+          autoComplete="organization"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="e.g. Maple Street Flat"
+          maxLength={100}
+          required
+        />
+        <HouseholdNameSuggestions name={name} onSelect={setName} disabled={mutation.isPending} />
         <Button
-          variant="default"
           type="submit"
-          className="button button-primary full-width h-auto"
+          className="ledger-create-house-submit"
           disabled={!isNameValid || mutation.isPending}
         >
           {mutation.isPending ? 'Creating…' : 'Create household'}
         </Button>
-        <p className="form-footnote">You can add household members in the next step.</p>
       </form>
     </Dialog>
   )

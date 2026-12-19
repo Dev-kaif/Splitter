@@ -8,6 +8,7 @@ import { queryClient } from './lib/query-client'
 import { routeTree } from './routeTree.gen'
 import './styles.css'
 import './ledger.css'
+import './motion.css'
 
 const router = createRouter({ routeTree })
 

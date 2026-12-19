@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { getBalances, getBills, getHome, getHomes } from '../lib/api/queries'
+import { getBills, getHome, getHomes } from '../lib/api/queries'
 
 export const householdKeys = {
   homes: ['homes'] as const,
   home: (homeId: string) => ['home', homeId] as const,
   bills: (homeId: string) => ['bills', homeId] as const,
-  balances: (homeId: string) => ['balances', homeId] as const,
 }
 
 export function useHomes() {
@@ -24,14 +23,6 @@ export function useBills(homeId: string | undefined) {
   return useQuery({
     queryKey: householdKeys.bills(homeId ?? ''),
     queryFn: () => getBills(homeId ?? ''),
-    enabled: Boolean(homeId),
-  })
-}
-
-export function useBalances(homeId: string | undefined) {
-  return useQuery({
-    queryKey: householdKeys.balances(homeId ?? ''),
-    queryFn: () => getBalances(homeId ?? ''),
     enabled: Boolean(homeId),
   })
 }

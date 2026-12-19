@@ -38,35 +38,13 @@ export type BillShare = {
   paymentEventId?: string
 }
 
-export type CreatedBillShare = Omit<BillShare, 'memberName'>
-
-export type CreatedBill = {
+export type BillRecord = {
   id: string
   homeId: string
   title: string
   totalPaise: number
-  shares: CreatedBillShare[]
-}
-
-export type BillRecord = {
-  id: string
-  title: string
-  totalPaise: number
   createdAt: string
   shares: BillShare[]
-}
-
-export type PaidShare = {
-  id: string
-  memberId: string
-  amountPaise: number
-  paidAt: string
-}
-
-export type Balance = {
-  memberId: string
-  name: string
-  outstandingPaise: number
 }
 
 export type HomesResponse = {
@@ -75,10 +53,6 @@ export type HomesResponse = {
 
 export type BillsResponse = {
   bills: BillRecord[]
-}
-
-export type BalancesResponse = {
-  balances: Balance[]
 }
 
 export type CreateHomeInput = {

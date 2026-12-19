@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import type { BillRecord, HomeMember } from '../lib/api/types'
 import { formatINRPaise } from '../lib/money'
-import { Dialog } from './dialogs/Dialog'
 
 export function Avatar({ id, name }: { id: string; name: string }) {
   let hash = 0
@@ -67,75 +65,5 @@ export function LoadError({ retry }: { retry: () => void }) {
         Try again
       </Button>
     </div>
-  )
-}
-
-export function memberTotals(memberId: string, bills: BillRecord[]) {
-  let paid = 0n
-  let pending = 0n
-  for (const bill of bills) {
-    for (const share of bill.shares) {
-      if (share.memberId !== memberId) continue
-      if (share.paidAt) paid += BigInt(share.amountPaise)
-      else pending += BigInt(share.amountPaise)
-    }
-  }
-  return { paid, pending }
-}
-
-export function percentage(paid: bigint, total: bigint) {
-  return total > 0n ? Number((paid * 100n + total / 2n) / total) : 0
-}
-
-export function MemberLedger({
-  member,
-  bills,
-  close,
-}: {
-  member: HomeMember
-  bills: BillRecord[]
-  close: () => void
-}) {
-  const totals = memberTotals(member.id, bills)
-  return (
-    <Dialog
-      title={member.name}
-      open
-      onClose={close}
-      className="ledger-sheet"
-      description="Member ledger"
-    >
-      <p>
-        Paid <MoneyText value={totals.paid} /> · Pending <MoneyText value={totals.pending} />
-      </p>
-      {bills.length === 0 && <p>No bill history yet.</p>}
-      {bills.map((bill) => {
-        const share = bill.shares.find((item) => item.memberId === member.id)
-        const joinedLater = member.joinedAt && new Date(member.joinedAt) > new Date(bill.createdAt)
-        return (
-          <div className="ledger-row" key={bill.id}>
-            <div className="ledger-grow">
-              <strong>{bill.title}</strong>
-              <small>{new Date(bill.createdAt).toLocaleDateString('en-IN')}</small>
-              {!share && (
-                <small>
-                  {joinedLater
-                    ? 'Added after this bill, not included'
-                    : 'Not included in this bill'}
-                </small>
-              )}
-            </div>
-            {share && (
-              <>
-                <StatusPill settled={Boolean(share.paidAt)}>
-                  {share.paidAt ? 'Paid' : 'Pending'}
-                </StatusPill>
-                <MoneyText value={share.amountPaise} />
-              </>
-            )}
-          </div>
-        )
-      })}
-    </Dialog>
   )
 }

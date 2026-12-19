@@ -2,9 +2,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 const placeholderRows = ['first', 'second', 'third']
 
-export function MemberListSkeleton({ label = 'Loading members' }: { label?: string }) {
+export function MemberListSkeleton() {
   return (
-    <div role="status" aria-label={label} aria-busy="true">
+    <div role="status" aria-label="Loading members" aria-busy="true">
       <div aria-hidden="true" className="space-y-4 py-4">
         {placeholderRows.map((row) => (
           <div key={row} className="flex items-center gap-3">
@@ -44,40 +44,31 @@ export function BillListSkeleton() {
   )
 }
 
-function PageHeadingSkeleton() {
-  return (
-    <div className="mb-6 space-y-3" aria-hidden="true">
-      <Skeleton className="h-3 w-28" />
-      <Skeleton className="h-9 w-56 max-w-full" />
-      <Skeleton className="h-4 w-80 max-w-full" />
-    </div>
-  )
-}
-
 export function DashboardSkeleton() {
   return (
-    <div className="page-wrap" role="status" aria-label="Loading dashboard" aria-busy="true">
-      <PageHeadingSkeleton />
-      <div aria-hidden="true">
-        <div className="metric-grid">
-          {placeholderRows.map((card) => (
-            <div key={card} className="metric-card space-y-4">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="h-8 w-32" />
-              <Skeleton className="h-3 w-36" />
-            </div>
-          ))}
+    <div
+      className="ledger-page ledger-home-page"
+      role="status"
+      aria-label="Loading dashboard"
+      aria-busy="true"
+    >
+      <div className="ledger-card ledger-hero" aria-hidden="true">
+        <Skeleton className="ledger-ring ledger-ring-placeholder" />
+        <div className="ledger-hero-copy space-y-2">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-10 w-44 max-w-full" />
+          <Skeleton className="h-4 w-36 max-w-full" />
         </div>
-        <div className="dashboard-grid">
-          <div className="content-card">
-            <Skeleton className="h-5 w-36" />
-            <BillListSkeleton />
-          </div>
-          <div className="content-card">
-            <Skeleton className="h-5 w-36" />
+        <Skeleton className="ledger-tile h-16 w-28" />
+        <Skeleton className="ledger-tile h-16 w-28" />
+      </div>
+      <div className="ledger-grid ledger-home-grid" aria-hidden="true">
+        {['waiting', 'activity'].map((list) => (
+          <div className="ledger-card ledger-fill-card" key={list}>
+            <Skeleton className="h-5 w-28" />
             <MemberListSkeleton />
           </div>
-        </div>
+        ))}
       </div>
     </div>
   )

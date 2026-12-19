@@ -1,13 +1,16 @@
 import { Link } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useBills } from '../../hooks/useHouseholdQueries'
+import { useRowPresence, useRowReveal } from '../../hooks/useLedgerMotion'
 import { useLedgerPayments } from '../../hooks/useLedgerPayments'
+import { percentage } from '../../lib/ledger'
 import { BillDialog } from '../dialogs/BillDialog'
 import { useHousehold } from '../HouseholdContext'
-import { Avatar, LoadError, MoneyText, percentage } from '../Ledger'
+import { Avatar, LoadError, MoneyText } from '../Ledger'
+import { LedgerCheckmark } from '../LedgerCheckmark'
 import { DashboardSkeleton } from '../LoadingStates'
 
 function relativeTime(date: string) {
@@ -115,8 +118,182 @@ function HomeOnboarding({
         </div>
       </section>
 
-      {addBillOpen && <BillDialog key={homeId} onClose={() => setAddBillOpen(false)} />}
+      <BillDialog key={homeId} open={addBillOpen} onClose={() => setAddBillOpen(false)} />
     </main>
+  )
+}
+
+type WaitingEntry = {
+  name: string
+  amount: bigint
+  shares: { billId: string; shareId: string }[]
+}
+
+type WaitingRows = [string, WaitingEntry][]
+const keepWaitingExit = () => true
+
+function WaitingOnCard({
+  rows,
+  busy,
+  markPaid,
+}: {
+  rows: WaitingRows
+  busy: boolean
+  markPaid: (shares: WaitingEntry['shares']) => void
+}) {
+  const [hadWaiting, setHadWaiting] = useState(rows.length > 0)
+  if (rows.length > 0 && !hadWaiting) setHadWaiting(true)
+
+  const sortedRows = [...rows].sort(([idA, a], [idB, b]) =>
+    a.amount === b.amount ? idA.localeCompare(idB) : a.amount > b.amount ? -1 : 1,
+  )
+  const waitingList = useRef<HTMLElement>(null)
+  useRowReveal(waitingList)
+  const visibleRows = useRowPresence(
+    sortedRows.map(([id, entry]) => ({ id, entry })),
+    keepWaitingExit,
+  )
+
+  return (
+    <section className="ledger-card ledger-fill-card">
+      <div className="ledger-heading">
+        <h2>Waiting on</h2>
+        {rows.length > 0 && <small>Sorted by amount</small>}
+      </div>
+      {visibleRows.length === 0 ? (
+        <div className="ledger-waiting-empty">
+          <span className="ledger-waiting-empty-icon" aria-hidden="true">
+            <LedgerCheckmark size={26} draw={hadWaiting} />
+          </span>
+          <h3>All caught up</h3>
+          <p>There are no outstanding payments.</p>
+          <Button variant="outline" asChild>
+            <Link to="/bills">View bills</Link>
+          </Button>
+        </div>
+      ) : (
+        <section
+          ref={waitingList}
+          className="ledger-scroll-list"
+          aria-label="Members waiting for payment"
+        >
+          {visibleRows.map(({ id, entry, leaving }) => (
+            <div
+              className="ledger-row-collapse"
+              data-leaving={leaving || undefined}
+              inert={leaving}
+              key={id}
+            >
+              <div className="ledger-row-clip">
+                <div className="ledger-row ledger-waiting-row" data-reveal-row>
+                  <Avatar id={id} name={entry.name} />
+                  <div className="ledger-grow">
+                    <strong>{entry.name}</strong>
+                    <small>
+                      Owes for {entry.shares.length} {entry.shares.length === 1 ? 'bill' : 'bills'}
+                    </small>
+                  </div>
+                  <MoneyText value={entry.amount} />
+                  <Button
+                    className="button-primary ledger-mark-paid"
+                    data-payment-action
+                    aria-disabled={busy}
+                    onClick={() => {
+                      if (!busy) markPaid(entry.shares)
+                    }}
+                  >
+                    Mark paid
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+    </section>
+  )
+}
+
+type Activity = {
+  id: string
+  date: string
+  name: string
+  avatarId: string
+  text: string
+  amount: number
+  billTitle: string
+  paymentEventId?: string
+}
+
+function RecentActivity({
+  rows,
+  busy,
+  undo,
+}: {
+  rows: Activity[]
+  busy: boolean
+  undo: (eventId: string) => void
+}) {
+  const activityList = useRef<HTMLElement>(null)
+  useRowReveal(activityList)
+  const currentIds = new Set(rows.map(({ id }) => id))
+  const latest = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8)
+  const visible = useRowPresence(
+    latest.map((entry) => ({ id: entry.id, entry })),
+    (entry) => Boolean(entry.paymentEventId && !currentIds.has(entry.id)),
+  )
+
+  return (
+    <section className="ledger-card ledger-fill-card">
+      <div className="ledger-heading">
+        <h2>Recent activity</h2>
+      </div>
+      {!visible.length && (
+        <p>
+          No activity yet. <Link to="/bills">View bills</Link>
+        </p>
+      )}
+      <section
+        ref={activityList}
+        className="ledger-scroll-list"
+        aria-label="Recent activity entries"
+      >
+        {visible.map(({ entry, id, leaving }) => (
+          <div
+            className="ledger-row-collapse"
+            data-leaving={leaving || undefined}
+            inert={leaving}
+            key={id}
+          >
+            <div className="ledger-row-clip">
+              <div className="ledger-row ledger-activity-row" data-reveal-row>
+                <Avatar id={entry.avatarId} name={entry.name} />
+                <div className="ledger-grow">
+                  <strong>
+                    {entry.text} <MoneyText value={entry.amount} />
+                  </strong>
+                  <small>
+                    {entry.billTitle} · {relativeTime(entry.date)}
+                  </small>
+                </div>
+                {entry.paymentEventId && (
+                  <Button
+                    variant="outline"
+                    data-payment-action
+                    aria-disabled={busy}
+                    onClick={() => {
+                      if (!busy && entry.paymentEventId) undo(entry.paymentEventId)
+                    }}
+                  >
+                    Undo
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </section>
+    </section>
   )
 }
 
@@ -160,20 +337,9 @@ export function DashboardPage() {
       />
     )
 
-  const waiting = new Map<
-    string,
-    { name: string; amount: bigint; shares: { billId: string; shareId: string }[] }
-  >()
-  const activity: {
-    id: string
-    date: string
-    name: string
-    avatarId: string
-    text: string
-    amount: number
-    billTitle: string
-    paymentEventId?: string
-  }[] = []
+  const waiting = new Map<string, WaitingEntry>()
+  const activity: Activity[] = []
+  const memberNames = new Map(household.members.map(({ id, name }) => [id, name]))
   let paid = 0n
   let pending = 0n
   for (const bill of bills.data) {
@@ -187,8 +353,7 @@ export function DashboardPage() {
       billTitle: `Split ${bill.shares.length} ways`,
     })
     for (const share of bill.shares) {
-      const name =
-        household.members.find((member) => member.id === share.memberId)?.name ?? share.memberName
+      const name = memberNames.get(share.memberId) ?? share.memberName
       if (share.paidAt) {
         paid += BigInt(share.amountPaise)
         activity.push({
@@ -201,7 +366,7 @@ export function DashboardPage() {
           billTitle: `Bill “${bill.title}”`,
           paymentEventId: share.paymentEventId,
         })
-      } else {
+      } else if (share.amountPaise > 0) {
         pending += BigInt(share.amountPaise)
         const entry = waiting.get(share.memberId) ?? { name, amount: 0n, shares: [] }
         entry.amount += BigInt(share.amountPaise)
@@ -238,79 +403,18 @@ export function DashboardPage() {
         </div>
       </section>
       <div className="ledger-grid ledger-home-grid">
-        <section className="ledger-card ledger-fill-card">
-          <div className="ledger-heading">
-            <h2>Waiting on</h2>
-            <small>Sorted by amount</small>
-          </div>
-          {!waiting.size && (
-            <p>
-              Everything is settled. <Link to="/bills">View bills</Link>
-            </p>
-          )}
-          <section className="ledger-scroll-list" aria-label="Members waiting for payment">
-            {[...waiting]
-              .sort(([, a], [, b]) => (a.amount === b.amount ? 0 : a.amount > b.amount ? -1 : 1))
-              .map(([id, entry]) => (
-                <div className="ledger-row" key={id}>
-                  <Avatar id={id} name={entry.name} />
-                  <div className="ledger-grow">
-                    <strong>{entry.name}</strong>
-                    <small>
-                      Owes for {entry.shares.length} {entry.shares.length === 1 ? 'bill' : 'bills'}
-                    </small>
-                  </div>
-                  <MoneyText value={entry.amount} />
-                  <Button
-                    variant="outline"
-                    disabled={payment.busy}
-                    onClick={() => payment.pay(entry.shares)}
-                  >
-                    Mark paid
-                  </Button>
-                </div>
-              ))}
-          </section>
-        </section>
-        <section className="ledger-card ledger-fill-card">
-          <div className="ledger-heading">
-            <h2>Recent activity</h2>
-          </div>
-          {!activity.length && (
-            <p>
-              No activity yet. <Link to="/bills">View bills</Link>
-            </p>
-          )}
-          <section className="ledger-scroll-list" aria-label="Recent activity entries">
-            {activity
-              .sort((a, b) => b.date.localeCompare(a.date))
-              .slice(0, 8)
-              .map((event) => (
-                <div className="ledger-row" key={event.id}>
-                  <Avatar id={event.avatarId} name={event.name} />
-                  <div className="ledger-grow">
-                    <strong>
-                      {event.text} <MoneyText value={event.amount} />
-                    </strong>
-                    <small>
-                      {event.billTitle} · {relativeTime(event.date)}
-                    </small>
-                  </div>
-                  {event.paymentEventId && (
-                    <Button
-                      variant="outline"
-                      disabled={payment.busy}
-                      onClick={() => {
-                        if (event.paymentEventId) payment.undo(event.paymentEventId)
-                      }}
-                    >
-                      Undo
-                    </Button>
-                  )}
-                </div>
-              ))}
-          </section>
-        </section>
+        <WaitingOnCard
+          key={household.homeId}
+          rows={[...waiting]}
+          busy={payment.busy}
+          markPaid={payment.pay}
+        />
+        <RecentActivity
+          key={household.homeId}
+          rows={activity}
+          busy={payment.busy}
+          undo={payment.undo}
+        />
       </div>
     </div>
   )

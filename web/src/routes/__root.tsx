@@ -15,6 +15,23 @@ function RootLayout() {
   const session = authClient.useSession()
 
   useEffect(() => {
+    const root = document.documentElement
+    const handlePointer = () => {
+      root.dataset.inputMode = 'pointer'
+    }
+    const handleKeyboard = () => {
+      root.dataset.inputMode = 'keyboard'
+    }
+    document.addEventListener('pointerdown', handlePointer, true)
+    document.addEventListener('keydown', handleKeyboard, true)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointer, true)
+      document.removeEventListener('keydown', handleKeyboard, true)
+      delete root.dataset.inputMode
+    }
+  }, [])
+
+  useEffect(() => {
     if (session.error) {
       toast.error(session.error.message || 'Could not load your session. Please try again.', {
         id: 'session-error',

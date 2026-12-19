@@ -1,13 +1,15 @@
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
-import { Check, ChevronDown, House, LogOut, Menu, Plus, ReceiptText, Users, X } from 'lucide-react'
+import { Check, ChevronDown, House, LogOut, Menu, Plus, ReceiptText, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useMobileLayout } from '../hooks/useMobileLayout'
 import { useSignOut } from '../hooks/useSignOut'
 import { authClient } from '../lib/auth/client'
 import { BillDialog } from './dialogs/BillDialog'
 import { HomeDialog } from './dialogs/HomeDialog'
 import { useHousehold } from './HouseholdContext'
 import { HouseholdSwitcherSkeleton } from './LoadingStates'
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +27,7 @@ const nav = [
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const mobile = useMobileLayout()
   const [billOpen, setBillOpen] = useState(false)
   const [homeOpen, setHomeOpen] = useState(false)
   const [suppressSwitcherFocusRing, setSuppressSwitcherFocusRing] = useState(false)
@@ -214,92 +217,100 @@ export function AppShell() {
       </aside>
       <div className="main-column">
         <header className="topbar">
-          <Button
-            variant="ghost"
-            type="button"
-            className="mobile-brand h-auto"
-            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            {menuOpen ? <X /> : <Menu />}
-            <span>
-              hearth<span className="brand-dot">.</span>
-            </span>
-          </Button>
+          <div className="mobile-header-brand">
+            {mobile && (
+              <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="mobile-nav-trigger"
+                    aria-label="Open navigation"
+                  >
+                    <Menu aria-hidden="true" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="mobile-menu-drawer" aria-describedby={undefined}>
+                  <DialogTitle className="mobile-menu-title">hearth</DialogTitle>
+                  <label className="mobile-household-picker">
+                    Household
+                    <select
+                      value={homeId ?? ''}
+                      onChange={(event) => {
+                        selectHome(event.target.value)
+                        setMenuOpen(false)
+                      }}
+                    >
+                      {!homes?.length && <option value="">No household</option>}
+                      {homes?.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Button
+                    className="mobile-add-bill"
+                    disabled={!activeMembers.length || Boolean(home?.archivedAt)}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      setBillOpen(true)
+                    }}
+                  >
+                    <Plus aria-hidden="true" /> Add bill
+                  </Button>
+                  <nav className="mobile-nav-links" aria-label="Main navigation">
+                    {nav.map(({ to, label, icon: Icon }) => (
+                      <Link
+                        key={to}
+                        to={to}
+                        aria-current={pathname === to ? 'page' : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <Icon size={18} aria-hidden="true" /> {label}
+                      </Link>
+                    ))}
+                  </nav>
+                  <div className="mobile-menu-footer">
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setHomeOpen(true)
+                      }}
+                    >
+                      <Plus aria-hidden="true" /> Create household
+                    </Button>
+                    <div className="mobile-menu-account">
+                      <span className="avatar-button" aria-hidden="true">
+                        {name.charAt(0).toUpperCase()}
+                      </span>
+                      <div>
+                        <strong>{name}</strong>
+                        {user?.email && <small>{user.email}</small>}
+                      </div>
+                    </div>
+                    <Button variant="ghost" disabled={isSigningOut} onClick={() => void signOut()}>
+                      <LogOut aria-hidden="true" /> Sign out
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            )}
+            <Link to="/dashboard" className="brand">
+              <span className="brand-mark">h</span>
+              <span>hearth</span>
+            </Link>
+          </div>
           <div className="topbar-title">
             {nav.find((item) => item.to === pathname)?.label ?? 'Bill details'}
           </div>
-          <div className="topbar-right">
-            <div className="avatar-button" role="img" aria-label={name}>
-              {name.charAt(0).toUpperCase()}
-            </div>
-          </div>
         </header>
-        {menuOpen && (
-          <div className="mobile-menu">
-            <label className="block">
-              Household
-              <select
-                className="block w-full"
-                value={homeId ?? ''}
-                onChange={(event) => {
-                  selectHome(event.target.value)
-                  setMenuOpen(false)
-                }}
-              >
-                {!homes?.length && <option value="">No household</option>}
-                {homes?.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button
-              className="sidebar-add button-primary"
-              disabled={!activeMembers.length || Boolean(home?.archivedAt)}
-              onClick={() => {
-                setMenuOpen(false)
-                setBillOpen(true)
-              }}
-            >
-              <Plus /> Add bill
-            </Button>
-            <Button variant="ghost" disabled={isSigningOut} onClick={() => void signOut()}>
-              Sign out
-            </Button>
-            {nav.map(({ to, label, icon: Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                aria-current={pathname === to ? 'page' : undefined}
-                className={`nav-link ${pathname === to ? 'active' : ''}`}
-                onClick={() => setMenuOpen(false)}
-              >
-                <Icon size={18} />
-                {label}
-              </Link>
-            ))}
-            <Button
-              variant="ghost"
-              type="button"
-              className="nav-link h-auto justify-start"
-              onClick={() => {
-                setMenuOpen(false)
-                setHomeOpen(true)
-              }}
-            >
-              <Plus size={18} />
-              Create household
-            </Button>
-          </div>
-        )}
         <main className="page-content">
           <Outlet />
         </main>
       </div>
-      {billOpen && <BillDialog key={homeId} onClose={() => setBillOpen(false)} />}
+      <BillDialog key={homeId} open={billOpen} onClose={() => setBillOpen(false)} />
       <HomeDialog open={homeOpen} onClose={() => setHomeOpen(false)} />
     </div>
   )

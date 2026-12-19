@@ -6,91 +6,77 @@ import { householdKeys } from './useHouseholdQueries'
 
 type ShareTarget = { billId: string; shareId: string }
 type PaymentResponse = {
-  eventId: string
+  eventId?: string
   changes: (ShareTarget & { paidAt: string | null; changed: boolean })[]
 }
 
 export function useLedgerPayments(homeId: string | undefined) {
   const client = useQueryClient()
   const attempts = useRef(new Map<string, string>())
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: householdKeys.bills(homeId ?? '') }),
-      client.invalidateQueries({ queryKey: householdKeys.balances(homeId ?? '') }),
-    ])
+  const refresh = () => client.invalidateQueries({ queryKey: householdKeys.bills(homeId ?? '') })
 
-  async function send(operation: 'pay' | 'undo', body: string) {
-    const attempt = JSON.stringify([operation, body])
-    const key = attempts.current.get(attempt) ?? crypto.randomUUID()
-    attempts.current.set(attempt, key)
+  type Operation = 'pay' | 'undo' | 'undo-batch'
+  type Attempt = { operation: Operation; body: string; fingerprint: string; key: string }
 
-    try {
-      const result = await request<PaymentResponse>(`/shares/${operation}`, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': key },
-        body,
-      })
-      attempts.current.delete(attempt)
-      return result
-    } catch (error) {
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        attempts.current.delete(attempt)
-      }
-      throw error
+  function makeAttempt(operation: Operation, payload: unknown): Attempt {
+    const body = JSON.stringify(payload)
+    const fingerprint = JSON.stringify([homeId, operation, body])
+    const key = attempts.current.get(fingerprint) ?? crypto.randomUUID()
+    attempts.current.set(fingerprint, key)
+    return { operation, body, fingerprint, key }
+  }
+
+  function forget(attempt: Attempt) {
+    if (attempts.current.get(attempt.fingerprint) === attempt.key) {
+      attempts.current.delete(attempt.fingerprint)
     }
   }
 
   const mutation = useMutation({
-    mutationFn: ({ operation, body }: { operation: 'pay' | 'undo'; body: string }) =>
-      send(operation, body),
+    mutationFn: ({ operation, body, key }: Attempt) =>
+      request<PaymentResponse>(`/shares/${operation}`, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body,
+      }),
     retry: (failureCount, error) =>
       failureCount < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
-    onSuccess: async (result, { operation }) => {
+    onSuccess: async (result, attempt) => {
+      forget(attempt)
+      const { operation } = attempt
       await refresh()
       const count = result.changes.filter((share) => share.changed).length
       if (!count) return
-      if (operation === 'undo') {
-        toast.success('Payment undone')
+      if (operation !== 'pay') {
+        toast.success(count === 1 ? 'Payment undone' : 'Selected payments undone')
         return
       }
+      const { eventId } = result
       toast.success(count === 1 ? 'Share marked paid' : `${count} shares marked paid`, {
-        action: { label: 'Undo', onClick: () => undo(result.eventId) },
+        action: eventId ? { label: 'Undo', onClick: () => undo(eventId) } : undefined,
         duration: 6000,
       })
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error, attempt) => {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        forget(attempt)
+        if (error.status === 409) void refresh()
+      }
+      toast.error(error.message)
+    },
   })
 
   function pay(shares: ShareTarget[], onSuccess?: () => void) {
-    mutation.mutate({ operation: 'pay', body: JSON.stringify(shares) }, { onSuccess })
+    mutation.mutate(makeAttempt('pay', shares), { onSuccess })
   }
 
   function undo(eventId: string) {
-    mutation.mutate({ operation: 'undo', body: JSON.stringify({ eventId }) })
+    mutation.mutate(makeAttempt('undo', { eventId }))
   }
-
-  const undoSelection = useMutation({
-    mutationFn: async (eventIds: string[]) => {
-      let changed = false
-      try {
-        for (const eventId of new Set(eventIds)) {
-          const response = await send('undo', JSON.stringify({ eventId }))
-          changed = response.changes.some((share) => share.changed) || changed
-        }
-      } finally {
-        await refresh()
-      }
-      return changed
-    },
-    onSuccess: (changed) => {
-      if (changed) toast.success('Selected payments undone')
-    },
-    onError: (error) => toast.error(error.message),
-  })
 
   function undoSelected(eventIds: string[], onSuccess: () => void) {
-    undoSelection.mutate(eventIds, { onSuccess })
+    mutation.mutate(makeAttempt('undo-batch', { eventIds }), { onSuccess })
   }
 
-  return { pay, undo, undoSelected, busy: mutation.isPending || undoSelection.isPending }
+  return { pay, undo, undoSelected, busy: mutation.isPending }
 }

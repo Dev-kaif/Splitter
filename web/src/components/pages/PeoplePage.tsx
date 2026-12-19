@@ -1,19 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { MoreHorizontal, Pencil, Plus, ReceiptText, UserRoundX } from 'lucide-react'
-import { useState } from 'react'
+import { MoreHorizontal, Pencil, Plus, ReceiptText, Search, UserRoundX } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { householdKeys, useBills } from '../../hooks/useHouseholdQueries'
+import { useRowReveal } from '../../hooks/useLedgerMotion'
+import { matchesLedgerSearch, useLedgerSearch } from '../../hooks/useLedgerSearch'
+import { useMobileLayout } from '../../hooks/useMobileLayout'
 import { useCreateHome, useCreateMember } from '../../hooks/useMutations'
 import { request } from '../../lib/api/client'
 import type { HomeMember } from '../../lib/api/types'
 import { authClient } from '../../lib/auth/client'
+import { totalsByMember } from '../../lib/ledger'
 import { formatINRPaise } from '../../lib/money'
 import { BillDialog } from '../dialogs/BillDialog'
 import { Dialog } from '../dialogs/Dialog'
+import { HouseholdNameSuggestions } from '../HouseholdNameSuggestions'
 import { useHousehold } from '../HouseholdContext'
-import { Avatar, Filters, LoadError, MoneyText, memberTotals, StatusPill } from '../Ledger'
+import { Avatar, Filters, LoadError, MoneyText, StatusPill } from '../Ledger'
+import { LedgerSearch } from '../LedgerSearch'
 import { MemberListSkeleton } from '../LoadingStates'
 import {
   DropdownMenu,
@@ -24,8 +30,6 @@ import {
 
 const filters = ['All', 'Owes', 'Settled'] as const
 type PeopleFilter = (typeof filters)[number]
-
-const homeSuggestions = ['Home', 'Flat', 'Roommates', 'Family'] as const
 
 function normalizeMemberName(name: string) {
   return name.trim().toLowerCase()
@@ -76,20 +80,7 @@ function NoHouseholdSetup({ userName }: { userName: string }) {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <span className="ledger-house-suggestions-label">Or start with a suggestion</span>
-        <div className="ledger-house-suggestions">
-          {homeSuggestions.map((suggestion) => (
-            <Button
-              key={suggestion}
-              type="button"
-              variant="outline"
-              aria-pressed={name === suggestion}
-              onClick={() => setName(suggestion)}
-            >
-              {suggestion}
-            </Button>
-          ))}
-        </div>
+        <HouseholdNameSuggestions name={name} onSelect={setName} disabled={createHome.isPending} />
         <Button
           type="submit"
           className="ledger-create-house-submit"
@@ -114,15 +105,24 @@ function NoHouseholdSetup({ userName }: { userName: string }) {
   )
 }
 
-export function SetupPage() {
+export function PeoplePage() {
   const household = useHousehold()
   const session = authClient.useSession()
   const bills = useBills(household.homeId)
   const client = useQueryClient()
+  const people = useRef<HTMLElement>(null)
+  const search = useLedgerSearch()
+  const loading =
+    household.isHomesPending ||
+    household.isHomePending ||
+    Boolean(household.home && bills.isPending)
+  useRowReveal(people, loading)
   const addMember = useCreateMember(household.homeId ?? '')
   const [name, setName] = useState('')
   const [isAddingNames, setIsAddingNames] = useState(false)
   const [selected, setSelected] = useState<string>()
+  const memberDetail = useRef<HTMLElement>(null)
+  const mobile = useMobileLayout()
   const [filter, setFilter] = useState<PeopleFilter>('All')
   const [rename, setRename] = useState<{ id: string; name: string }>()
   const [remove, setRemove] = useState<HomeMember>()
@@ -167,34 +167,36 @@ export function SetupPage() {
     ),
   )
   const billsData = bills.data ?? []
+  const memberTotals = totalsByMember(billsData)
   const members = household.members.map((member) => ({
     member,
-    ...memberTotals(member.id, billsData),
+    ...(memberTotals.get(member.id) ?? { paid: 0n, pending: 0n }),
   }))
   const totalPending = members.reduce((total, entry) => total + entry.pending, 0n)
-  const visibleMembers = members.filter(({ pending }) => {
+  const visibleMembers = members.filter(({ member, pending }) => {
+    if (!matchesLedgerSearch(member.name, search.query)) return false
     if (filter === 'Owes') return pending > 0n
     if (filter === 'Settled') return pending === 0n
     return true
   })
   const selectedEntry =
     visibleMembers.find(({ member }) => member.id === selected) ?? visibleMembers[0]
-  const selectedMemberHasBills = Boolean(
-    selectedEntry &&
-    billsData.some((bill) =>
-      bill.shares.some((share) => share.memberId === selectedEntry.member.id),
-    ),
-  )
-  const hasBillsBeforeJoin = Boolean(
-    selectedEntry?.member.joinedAt &&
-    billsData.some(
-      (bill) => new Date(bill.createdAt) < new Date(selectedEntry.member.joinedAt ?? ''),
-    ),
-  )
+  const memberHistory = selectedEntry
+    ? billsData.flatMap((bill) => {
+        const share = bill.shares.find((item) => item.memberId === selectedEntry.member.id)
+        return share ? [{ bill, share }] : []
+      })
+    : []
+  const selectedMemberHasBills = memberHistory.length > 0
   const nameCounts = new Map<string, number>()
   for (const { member } of members) {
-    const key = member.name.trim().toLowerCase()
+    const key = normalizeMemberName(member.name)
     nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+  }
+
+  function openMember(memberId: string) {
+    setSelected(memberId)
+    if (mobile) requestAnimationFrame(() => memberDetail.current?.scrollIntoView())
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -240,7 +242,7 @@ export function SetupPage() {
   }
 
   return (
-    <main className="ledger-page ledger-people-page">
+    <main ref={people} className="ledger-page ledger-people-page">
       {household.homesError || household.homeError || bills.isError ? (
         <LoadError
           retry={() => {
@@ -251,9 +253,7 @@ export function SetupPage() {
             }
           }}
         />
-      ) : household.isHomesPending ||
-        household.isHomePending ||
-        (household.home && bills.isPending) ? (
+      ) : loading ? (
         <MemberListSkeleton />
       ) : !household.home ? (
         <NoHouseholdSetup userName={selfName} />
@@ -321,6 +321,10 @@ export function SetupPage() {
             </form>
           )}
 
+          {members.length > 0 && (
+            <LedgerSearch label="Search people" resultCount={visibleMembers.length} {...search} />
+          )}
+
           {!household.members.length ? (
             <section className="ledger-card ledger-people-empty">
               <div className="aside-illustration" aria-hidden="true">
@@ -352,8 +356,18 @@ export function SetupPage() {
               >
                 {!visibleMembers.length ? (
                   <div className="ledger-people-filter-empty">
-                    <p>No members match this filter.</p>
-                    <Button variant="outline" onClick={() => setFilter('All')}>
+                    <span className="ledger-bills-empty-icon" aria-hidden="true">
+                      <Search size={24} />
+                    </span>
+                    <h2>{search.query ? 'No people found' : 'No members match this filter'}</h2>
+                    {search.query && <p>Try a different name or clear your search.</p>}
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        search.update('')
+                        setFilter('All')
+                      }}
+                    >
                       Show everyone
                     </Button>
                   </div>
@@ -365,7 +379,9 @@ export function SetupPage() {
                           <th scope="col">Member</th>
                           <th scope="col">Paid</th>
                           <th scope="col">Pending</th>
-                          <th scope="col">Status</th>
+                          <th scope="col" className="ledger-member-status">
+                            Status
+                          </th>
                           <th scope="col">
                             <span className="sr-only">Actions</span>
                           </th>
@@ -375,17 +391,21 @@ export function SetupPage() {
                         {visibleMembers.map(({ member, paid, pending }) => {
                           const isSelected = selectedEntry?.member.id === member.id
                           const hasDuplicateName =
-                            (nameCounts.get(member.name.trim().toLowerCase()) ?? 0) > 1
+                            (nameCounts.get(normalizeMemberName(member.name)) ?? 0) > 1
 
                           return (
-                            <tr className={isSelected ? 'is-selected' : ''} key={member.id}>
+                            <tr
+                              data-reveal-row
+                              className={isSelected ? 'is-selected' : ''}
+                              key={member.id}
+                            >
                               <td>
                                 <button
                                   type="button"
                                   className="ledger-person-select"
                                   aria-pressed={isSelected}
                                   onClick={() => {
-                                    setSelected(member.id)
+                                    openMember(member.id)
                                     setRename(undefined)
                                   }}
                                 >
@@ -403,7 +423,7 @@ export function SetupPage() {
                               <td className={pending > 0n ? 'has-pending' : ''}>
                                 {pending > 0n ? <MoneyText value={pending} /> : '—'}
                               </td>
-                              <td>
+                              <td className="ledger-member-status">
                                 <StatusPill settled={pending === 0n}>
                                   {pending > 0n ? 'Pending' : 'Settled'}
                                 </StatusPill>
@@ -424,7 +444,7 @@ export function SetupPage() {
                                     <DropdownMenuContent align="end" className="w-40">
                                       <DropdownMenuItem
                                         onSelect={() => {
-                                          setSelected(member.id)
+                                          openMember(member.id)
                                           setRename({ id: member.id, name: member.name })
                                         }}
                                       >
@@ -453,7 +473,7 @@ export function SetupPage() {
               </section>
 
               {selectedEntry && (
-                <aside className="ledger-card ledger-member-detail">
+                <aside ref={memberDetail} className="ledger-card ledger-member-detail">
                   <header className="ledger-member-detail-heading">
                     <Avatar id={selectedEntry.member.id} name={selectedEntry.member.name} />
                     <div className="ledger-grow">
@@ -490,46 +510,28 @@ export function SetupPage() {
                     aria-label={`${selectedEntry.member.name} payment history`}
                   >
                     {selectedMemberHasBills ? (
-                      billsData.map((bill) => {
-                        const share = bill.shares.find(
-                          (item) => item.memberId === selectedEntry.member.id,
-                        )
-                        const joinedLater =
-                          selectedEntry.member.joinedAt &&
-                          new Date(selectedEntry.member.joinedAt) > new Date(bill.createdAt)
-
-                        return (
-                          <div className="ledger-member-history-row" key={bill.id}>
-                            <div className="ledger-grow">
-                              <strong>Bill “{bill.title}”</strong>
-                              <small>
-                                {new Date(bill.createdAt).toLocaleDateString('en-IN', {
-                                  day: 'numeric',
-                                  month: 'short',
-                                  year: 'numeric',
-                                })}
-                              </small>
-                              {!share && (
-                                <small className="ledger-history-note">
-                                  {joinedLater
-                                    ? 'Added after this bill, not included'
-                                    : 'Not included in this bill'}
-                                </small>
-                              )}
-                            </div>
-                            {share ? (
-                              <>
-                                <StatusPill settled={Boolean(share.paidAt)}>
-                                  {share.paidAt ? 'Paid' : 'Pending'}
-                                </StatusPill>
-                                <MoneyText value={share.amountPaise} />
-                              </>
-                            ) : (
-                              <span className="ledger-history-dash">—</span>
-                            )}
+                      memberHistory.map(({ bill, share }) => (
+                        <div data-reveal-row className="ledger-member-history-row" key={bill.id}>
+                          <div className="ledger-grow">
+                            <strong>Bill “{bill.title}”</strong>
+                            <small>
+                              {new Date(bill.createdAt).toLocaleDateString('en-IN', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </small>
                           </div>
-                        )
-                      })
+                          <StatusPill settled={Boolean(share.paidAt) || share.amountPaise === 0}>
+                            {share.amountPaise === 0
+                              ? 'Settled'
+                              : share.paidAt
+                                ? 'Paid'
+                                : 'Pending'}
+                          </StatusPill>
+                          <MoneyText value={share.amountPaise} />
+                        </div>
+                      ))
                     ) : (
                       <div className="ledger-member-no-bills">
                         <span className="ledger-member-no-bills-icon" aria-hidden="true">
@@ -549,11 +551,6 @@ export function SetupPage() {
                               <Plus aria-hidden="true" /> Add a bill
                             </Button>
                           )}
-                        <small>
-                          {hasBillsBeforeJoin
-                            ? `Bills created before ${selectedEntry.member.name} joined aren’t included.`
-                            : 'Only bills that include this member appear here.'}
-                        </small>
                       </div>
                     )}
                   </section>
@@ -668,7 +665,7 @@ export function SetupPage() {
           </div>
         </Dialog>
       )}
-      {addBillOpen && <BillDialog key={homeId} onClose={() => setAddBillOpen(false)} />}
+      <BillDialog key={homeId} open={addBillOpen} onClose={() => setAddBillOpen(false)} />
     </main>
   )
 }

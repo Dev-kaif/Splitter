@@ -1,12 +1,11 @@
 import { request } from './client'
 import type {
   CreateBillInput,
-  CreatedBill,
+  BillRecord,
   CreatedHome,
   CreatedMember,
   CreateHomeInput,
   CreateMemberInput,
-  PaidShare,
 } from './types'
 
 export const createHome = (input: CreateHomeInput) => {
@@ -20,16 +19,10 @@ export const createMember = (homeId: string, input: CreateMemberInput) => {
   })
 }
 
-export const createBill = (homeId: string, input: CreateBillInput) => {
-  return request<CreatedBill>(`/homes/${encodeURIComponent(homeId)}/bills`, {
+export const createBill = (homeId: string, input: CreateBillInput, key: string) => {
+  return request<BillRecord>(`/homes/${encodeURIComponent(homeId)}/bills`, {
     method: 'POST',
+    headers: { 'Idempotency-Key': key },
     body: JSON.stringify(input),
   })
-}
-
-export const payShare = (billId: string, shareId: string, idempotencyKey: string) => {
-  return request<PaidShare>(
-    `/bills/${encodeURIComponent(billId)}/shares/${encodeURIComponent(shareId)}/pay`,
-    { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } },
-  )
 }

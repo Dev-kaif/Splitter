@@ -1,0 +1,221 @@
+:root {
+  --motion-fast: 140ms;
+  --motion-enter: 220ms;
+  --motion-exit: 150ms;
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root[data-input-mode='pointer']) [data-slot='button'] {
+    transition: scale var(--motion-fast) var(--motion-ease-out);
+  }
+
+  :where(:root[data-input-mode='pointer'])
+    [data-slot='button']:active:where(
+      :not(:disabled, [aria-disabled='true'], [aria-haspopup], [data-payment-action])
+    ) {
+    scale: 0.97;
+  }
+
+  :where(:root[data-input-mode='pointer']) .bill-split-tabs::before {
+    transition: translate 180ms var(--motion-ease-drawer);
+  }
+
+  /* Radix uses separate enter and exit keyframes to keep portals mounted through exit. */
+  :where(:root[data-input-mode='pointer']) [data-slot='dialog-overlay'][data-state='open'] {
+    animation: overlay-enter var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer']) [data-slot='dialog-overlay'][data-state='closed'] {
+    animation: overlay-exit var(--motion-exit) var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer'])
+    [data-slot='dialog-content'][data-state='open']:where(
+      :not(.mobile-menu-drawer, .ledger-sheet)
+    ) {
+    animation: surface-enter var(--motion-enter) var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer'])
+    [data-slot='dialog-content'][data-state='closed']:where(
+      :not(.mobile-menu-drawer, .ledger-sheet)
+    ) {
+    animation: surface-exit var(--motion-exit) var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer'])
+    :is(
+      [data-slot='dropdown-menu-content'],
+      [data-slot='dropdown-menu-sub-content']
+    )[data-state='open'] {
+    animation: surface-enter 160ms var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer'])
+    :is(
+      [data-slot='dropdown-menu-content'],
+      [data-slot='dropdown-menu-sub-content']
+    )[data-state='closed'] {
+    animation: surface-exit 120ms var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer']) .mobile-menu-drawer[data-state='open'] {
+    animation: mobile-drawer-enter 250ms var(--motion-ease-drawer) both;
+  }
+
+  :where(:root[data-input-mode='pointer']) .mobile-menu-drawer[data-state='closed'] {
+    animation: mobile-drawer-exit 180ms var(--motion-ease-drawer) both;
+  }
+
+  :where(:root[data-input-mode='pointer']) .ledger-sheet[data-state='open'] {
+    animation: sheet-enter var(--motion-enter) var(--motion-ease-drawer) both;
+  }
+
+  :where(:root[data-input-mode='pointer']) .ledger-sheet[data-state='closed'] {
+    animation: sheet-exit var(--motion-exit) var(--motion-ease-drawer) both;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ledger-bill-row:hover {
+    background-color: #fbfdfb;
+    border-color: #b8cabb;
+  }
+
+  .ledger-bill-row[aria-pressed='true']:hover {
+    border-color: #2f5d4a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where([data-slot='skeleton'], [data-slot='button']) {
+    animation: none;
+    transition: none;
+  }
+}
+
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes overlay-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes surface-exit {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes mobile-drawer-enter {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes mobile-drawer-exit {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -100% 0;
+  }
+}
+@keyframes sheet-enter {
+  from {
+    opacity: 0.7;
+    translate: 0 3%;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes sheet-exit {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0.7;
+    translate: 0 3%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-input-mode='keyboard'])) .ledger-checkmark[data-draw] path {
+    stroke-dasharray: 1;
+    animation: ledger-check-draw 250ms var(--motion-ease-out) both;
+  }
+
+  :where(:root[data-input-mode='pointer']) .ledger-share-row {
+    transition:
+      background-color 120ms ease,
+      outline-color 120ms ease;
+  }
+
+  :where(:root:not([data-input-mode='keyboard'])) .ledger-row-collapse {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+      grid-template-rows 175ms var(--motion-ease-out),
+      opacity 110ms var(--motion-ease-out);
+  }
+
+  :where(:root:not([data-input-mode='keyboard'])) .ledger-row-collapse[data-leaving] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  .ledger-row-collapse[data-leaving] > .ledger-row-clip {
+    min-block-size: 0;
+    overflow: hidden;
+  }
+}
+
+:root[data-input-mode='keyboard'] :where(.ledger-row-collapse[data-leaving]) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.ledger-row-collapse[data-leaving]) {
+    display: none;
+  }
+}
+
+@keyframes ledger-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

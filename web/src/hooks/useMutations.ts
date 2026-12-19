@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createBill, createHome, createMember, payShare } from '../lib/api/mutations'
+import { ApiError } from '../lib/api/client'
+import { createBill, createHome, createMember } from '../lib/api/mutations'
 import type { CreateBillInput, CreateHomeInput, CreateMemberInput } from '../lib/api/types'
 import { householdKeys } from './useHouseholdQueries'
 
@@ -15,35 +16,17 @@ export function useCreateMember(homeId: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (input: CreateMemberInput) => createMember(homeId, input),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: householdKeys.home(homeId) }),
-        client.invalidateQueries({ queryKey: householdKeys.balances(homeId) }),
-      ]),
+    onSuccess: () => client.invalidateQueries({ queryKey: householdKeys.home(homeId) }),
   })
 }
 
 export function useCreateBill(homeId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateBillInput) => createBill(homeId, input),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: householdKeys.bills(homeId) }),
-        client.invalidateQueries({ queryKey: householdKeys.balances(homeId) }),
-      ]),
-  })
-}
-
-export function usePayShare(homeId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ billId, shareId, key }: { billId: string; shareId: string; key: string }) =>
-      payShare(billId, shareId, key),
-    onSuccess: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: householdKeys.bills(homeId) }),
-        client.invalidateQueries({ queryKey: householdKeys.balances(homeId) }),
-      ]),
+    mutationFn: ({ input, key }: { input: CreateBillInput; key: string }) =>
+      createBill(homeId, input, key),
+    retry: (count, error) =>
+      count < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
+    onSuccess: () => client.invalidateQueries({ queryKey: householdKeys.bills(homeId) }),
   })
 }

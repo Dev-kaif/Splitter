@@ -1,45 +1,64 @@
 import { Link } from '@tanstack/react-router'
-import { Plus, ReceiptText } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Plus, ReceiptText, Search } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useBills } from '../../hooks/useHouseholdQueries'
+import { useRowReveal } from '../../hooks/useLedgerMotion'
+import { matchesLedgerSearch, useLedgerSearch } from '../../hooks/useLedgerSearch'
 import { useLedgerPayments } from '../../hooks/useLedgerPayments'
+import { useMobileLayout } from '../../hooks/useMobileLayout'
 import type { BillRecord } from '../../lib/api/types'
+import { percentage } from '../../lib/ledger'
 import { BillDialog } from '../dialogs/BillDialog'
 import { Dialog } from '../dialogs/Dialog'
 import { useHousehold } from '../HouseholdContext'
-import { Avatar, Filters, LoadError, MoneyText, Progress, percentage, StatusPill } from '../Ledger'
+import { Avatar, Filters, LoadError, MoneyText, Progress, StatusPill } from '../Ledger'
+import { LedgerCheckmark } from '../LedgerCheckmark'
+import { LedgerSearch } from '../LedgerSearch'
 import { BillListSkeleton } from '../LoadingStates'
 
 const filters = ['All', 'Pending', 'Settled'] as const
-const paidCount = (bill: BillRecord) => bill.shares.filter((share) => share.paidAt).length
+const settledCount = (bill: BillRecord) =>
+  bill.shares.filter((share) => share.paidAt || share.amountPaise === 0).length
 
 function BillDetails({ bill }: { bill: BillRecord }) {
+  const shareList = useRef<HTMLElement>(null)
+  useRowReveal(shareList)
   const { homeId, members } = useHousehold()
   const payment = useLedgerPayments(homeId)
-  const [selection, setSelection] = useState<{ paid: boolean; ids: string[] }>({
+  const memberNames = new Map(members.map(({ id, name }) => [id, name]))
+  const [selection, setSelection] = useState<{
+    paid: boolean
+    entries: Map<string, string | undefined>
+  }>({
     paid: false,
-    ids: [],
+    entries: new Map(),
   })
-  const clearSelection = () => setSelection({ paid: false, ids: [] })
+  const clearSelection = () => setSelection({ paid: false, entries: new Map() })
   const chosen = bill.shares.filter(
-    (share) => selection.ids.includes(share.id) && Boolean(share.paidAt) === selection.paid,
+    (share) =>
+      selection.entries.has(share.id) &&
+      selection.entries.get(share.id) === share.paymentEventId &&
+      Boolean(share.paidAt) === selection.paid,
   )
   const undoMode = chosen.length > 0 && selection.paid
-  const pending = bill.shares.filter((share) => !share.paidAt)
-  const selectionPaid = chosen.length ? selection.paid : selection.paid || pending.length === 0
-  const selectableShares = bill.shares.filter(
-    (share) =>
-      Boolean(share.paidAt) === selectionPaid && (!selectionPaid || Boolean(share.paymentEventId)),
+  const selectionPaid = selection.paid
+  const selectableShares = bill.shares.filter((share) =>
+    selectionPaid
+      ? Boolean(share.paidAt && share.paymentEventId)
+      : !share.paidAt && share.amountPaise > 0,
   )
   const allSelected =
     selectableShares.length > 0 && selectableShares.every((share) => chosen.includes(share))
   const undoSelected = () =>
     payment.undoSelected(
-      chosen.flatMap((share) => (share.paymentEventId ? [share.paymentEventId] : [])),
+      chosen.flatMap((share) => {
+        const eventId = selection.entries.get(share.id)
+        return eventId ? [eventId] : []
+      }),
       clearSelection,
     )
-  const mark = (shares: typeof pending) =>
+  const mark = (shares: BillRecord['shares']) =>
     payment.pay(
       shares.map((share) => ({ billId: bill.id, shareId: share.id })),
       clearSelection,
@@ -48,22 +67,25 @@ function BillDetails({ bill }: { bill: BillRecord }) {
   const equal = amounts.every((amount) => amount === amounts[0])
   return (
     <>
-      <h2>
-        {bill.title} · <MoneyText value={bill.totalPaise} />
-      </h2>
-      <small>
-        {equal && amounts[0] !== undefined ? (
-          <>
-            <MoneyText value={amounts[0]} /> each ·{' '}
-          </>
-        ) : (
-          'Uneven split · '
-        )}
-        {paidCount(bill)} of {bill.shares.length} paid
-      </small>
-      <div className="ledger-actions my-4">
+      <header className="ledger-bill-summary">
+        <h2>
+          {bill.title} · <MoneyText value={bill.totalPaise} />
+        </h2>
+        <small>
+          {equal && amounts[0] !== undefined ? (
+            <>
+              <MoneyText value={amounts[0]} /> each ·{' '}
+            </>
+          ) : (
+            'Uneven split · '
+          )}
+          {settledCount(bill)} of {bill.shares.length} settled
+        </small>
+      </header>
+      <div className="ledger-actions ledger-bill-actions">
         <Button
           className="button-primary flex-1"
+          data-payment-action
           disabled={!chosen.length || payment.busy}
           onClick={undoMode ? undoSelected : () => mark(chosen)}
         >
@@ -81,48 +103,56 @@ function BillDetails({ bill }: { bill: BillRecord }) {
           onClick={() =>
             setSelection({
               paid: selectionPaid,
-              ids: allSelected ? [] : selectableShares.map((share) => share.id),
+              entries: new Map(
+                allSelected
+                  ? []
+                  : selectableShares.map((share) => [share.id, share.paymentEventId]),
+              ),
             })
           }
         >
           {allSelected ? 'Deselect all' : 'Select all'}
         </Button>
       </div>
-      {undoMode && <small role="status">Undo changes only the selected paid shares.</small>}
-      <section className="ledger-scroll-list ledger-share-list" aria-label="Bill shares">
+      <section
+        ref={shareList}
+        className="ledger-scroll-list ledger-share-list"
+        aria-label="Bill shares"
+      >
         {bill.shares.map((share) => {
-          const name =
-            members.find((member) => member.id === share.memberId)?.name ?? share.memberName
+          const name = memberNames.get(share.memberId) ?? share.memberName
           const paid = Boolean(share.paidAt)
           const isSelected = chosen.some((item) => item.id === share.id)
           return (
-            <div className={`ledger-row${isSelected ? ' is-selected' : ''}`} key={share.id}>
+            <div
+              data-reveal-row
+              className={`ledger-row ledger-share-row${isSelected ? ' is-selected' : ''}`}
+              key={share.id}
+            >
               <input
                 type="checkbox"
                 id={`bill-share-${share.id}`}
                 aria-label={`Select ${name}’s share`}
                 disabled={
                   payment.busy ||
+                  (!paid && share.amountPaise === 0) ||
                   (paid && !share.paymentEventId) ||
                   (chosen.length > 0 && paid !== selection.paid)
                 }
                 checked={chosen.some((item) => item.id === share.id)}
                 onChange={(event) => {
-                  const ids = chosen.map((item) => item.id)
-                  setSelection({
-                    paid,
-                    ids: event.target.checked
-                      ? [...ids, share.id]
-                      : ids.filter((id) => id !== share.id),
-                  })
+                  const entries = new Map(chosen.map((item) => [item.id, item.paymentEventId]))
+                  if (event.target.checked) entries.set(share.id, share.paymentEventId)
+                  else entries.delete(share.id)
+                  setSelection({ paid, entries })
                 }}
               />
               <Avatar id={share.memberId} name={name} />
               <label className="ledger-grow font-semibold" htmlFor={`bill-share-${share.id}`}>
                 {name}
               </label>
-              <StatusPill settled={Boolean(share.paidAt)}>
-                {share.paidAt ? 'Paid' : 'Pending'}
+              <StatusPill settled={paid || share.amountPaise === 0}>
+                {paid ? 'Paid' : share.amountPaise === 0 ? 'Settled' : 'Pending'}
               </StatusPill>
               <MoneyText value={share.amountPaise} />
             </div>
@@ -140,17 +170,19 @@ export function BillsPage() {
   const [selection, setSelection] = useState<string>()
   const [addOpen, setAddOpen] = useState(false)
   const [sheet, setSheet] = useState(false)
-  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 900px)').matches)
-  useEffect(() => {
-    const media = matchMedia('(max-width: 900px)')
-    const update = () => setMobile(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
+  const mobile = useMobileLayout()
+  const search = useLedgerSearch()
+  const billList = useRef<HTMLElement>(null)
+  const loading =
+    household.isHomesPending ||
+    household.isHomePending ||
+    Boolean(household.home && bills.isPending)
+  useRowReveal(billList, loading)
   const allBills = bills.data ?? []
   const visible = allBills.filter(
     (bill) =>
-      filter === 'All' || (paidCount(bill) === bill.shares.length) === (filter === 'Settled'),
+      matchesLedgerSearch(bill.title, search.query) &&
+      (filter === 'All' || (settledCount(bill) === bill.shares.length) === (filter === 'Settled')),
   )
   const selected = visible.find((bill) => bill.id === selection) ?? visible[0]
   const grouped = new Map<string, BillRecord[]>()
@@ -163,13 +195,16 @@ export function BillsPage() {
   }
   return (
     <div
-      className={`ledger-page ledger-grid ledger-bills-grid${allBills.length ? '' : ' is-empty'}`}
+      className={`ledger-page ledger-grid ledger-bills-grid${visible.length ? '' : ' is-empty'}`}
     >
-      <section className="ledger-bill-list">
+      <section ref={billList} className="ledger-bill-list">
         <div className="ledger-heading">
           <h1>Bills</h1>
           <Filters values={filters} value={filter} onChange={setFilter} />
         </div>
+        {allBills.length > 0 && (
+          <LedgerSearch label="Search bills" resultCount={visible.length} {...search} />
+        )}
         {household.homesError || household.homeError || bills.isError ? (
           <LoadError
             retry={() => {
@@ -180,9 +215,7 @@ export function BillsPage() {
               }
             }}
           />
-        ) : household.isHomesPending ||
-          household.isHomePending ||
-          (household.home && bills.isPending) ? (
+        ) : loading ? (
           <BillListSkeleton />
         ) : !allBills.length ? (
           <section className="ledger-card ledger-bills-empty">
@@ -239,25 +272,50 @@ export function BillsPage() {
             )}
           </section>
         ) : !visible.length ? (
-          <div className="ledger-card">
-            <p>No {filter === 'All' ? '' : filter.toLowerCase()} bills to show.</p>
-            {filter !== 'All' ? (
-              <Button onClick={() => setFilter('All')}>Show all bills</Button>
-            ) : household.activeMembers.length && !household.home?.archivedAt ? (
-              <Button onClick={() => setAddOpen(true)}>Add your first bill</Button>
-            ) : (
-              <Link to="/people">Manage household members</Link>
-            )}
-          </div>
+          <section className="ledger-card ledger-bills-empty" aria-live="polite">
+            <div className="ledger-bills-empty-icon" aria-hidden="true">
+              {search.query ? (
+                <Search size={24} />
+              ) : filter === 'Pending' ? (
+                <LedgerCheckmark draw />
+              ) : (
+                <ReceiptText size={24} />
+              )}
+            </div>
+            <h2>
+              {search.query
+                ? 'No bills found'
+                : filter === 'Pending'
+                  ? 'All bills are settled'
+                  : 'No settled bills yet'}
+            </h2>
+            <p>
+              {search.query
+                ? 'Try a different bill title or clear your search.'
+                : filter === 'Pending'
+                  ? 'There are no outstanding bills in this household.'
+                  : 'Bills appear here once every share is settled.'}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                search.update('')
+                setFilter('All')
+              }}
+            >
+              Show all bills
+            </Button>
+          </section>
         ) : (
           [...grouped].map(([month, records]) => (
             <section key={month}>
               <h2 className="ledger-month">{month}</h2>
               {records.map((bill) => {
-                const count = paidCount(bill)
+                const count = settledCount(bill)
                 return (
                   <button
                     className="ledger-bill-row ledger-heading"
+                    data-reveal-row
                     type="button"
                     aria-pressed={selected?.id === bill.id}
                     key={bill.id}
@@ -279,7 +337,7 @@ export function BillsPage() {
                       <Progress percent={percentage(BigInt(count), BigInt(bill.shares.length))} />
                     </span>
                     <StatusPill settled={count === bill.shares.length}>
-                      {count} of {bill.shares.length} paid
+                      {count} of {bill.shares.length} settled
                     </StatusPill>
                     <MoneyText value={bill.totalPaise} />
                   </button>
@@ -289,19 +347,18 @@ export function BillsPage() {
           ))
         )}
       </section>
-      {addOpen && <BillDialog key={household.homeId} onClose={() => setAddOpen(false)} />}
+      <BillDialog key={household.homeId} open={addOpen} onClose={() => setAddOpen(false)} />
       {selected &&
         (mobile ? (
-          sheet && (
-            <Dialog
-              title="Bill details"
-              open
-              onClose={() => setSheet(false)}
-              className="ledger-sheet"
-            >
-              <BillDetails key={selected.id} bill={selected} />
-            </Dialog>
-          )
+          <Dialog
+            title={`Bill details for ${selected.title}`}
+            hideTitle
+            open={sheet}
+            onClose={() => setSheet(false)}
+            className="ledger-sheet"
+          >
+            <BillDetails key={selected.id} bill={selected} />
+          </Dialog>
         ) : (
           <aside className="ledger-card ledger-fill-card">
             <BillDetails key={selected.id} bill={selected} />

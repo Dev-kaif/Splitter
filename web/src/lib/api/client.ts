@@ -37,5 +37,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
           : `Request failed (${response.status}).`
     throw new ApiError(message, response.status)
   }
+  if (body === null)
+    throw new ApiError('The server returned an incomplete response. Please try again.', 0)
   return body as T
 }
