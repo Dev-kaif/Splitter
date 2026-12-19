@@ -32,9 +32,7 @@ export function BalancesPage() {
   if (householdError) {
     return (
       <div className="page-wrap">
-        <p className="form-error" role="alert">
-          {householdError.message}
-        </p>
+        <p>Household unavailable</p>
         <button
           type="button"
           className="button button-secondary"
@@ -99,9 +97,7 @@ export function BalancesPage() {
           <p className="loading-copy">Loading member balances…</p>
         ) : balances.isError ? (
           <div className="error-block">
-            <p className="form-error" role="alert">
-              {balances.error.message}
-            </p>
+            <p>Balances unavailable</p>
             <button
               type="button"
               className="button button-secondary"

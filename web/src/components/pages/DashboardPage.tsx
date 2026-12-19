@@ -58,9 +58,7 @@ export function DashboardPage() {
           </div>
         </section>
         <div className="error-block">
-          <p className="form-error" role="alert">
-            {householdError.message}
-          </p>
+          <p>Household unavailable</p>
           <button
             type="button"
             className="button button-secondary"
@@ -179,9 +177,7 @@ export function DashboardPage() {
             <p className="loading-copy">Loading bills…</p>
           ) : bills.isError ? (
             <div className="error-block">
-              <p className="form-error" role="alert">
-                {bills.error.message}
-              </p>
+              <p>Bills unavailable</p>
               <button
                 type="button"
                 className="button button-secondary"
@@ -232,9 +228,16 @@ export function DashboardPage() {
           {balances.isPending ? (
             <p className="loading-copy">Loading member balances…</p>
           ) : balances.isError ? (
-            <p className="form-error" role="alert">
-              {balances.error.message}
-            </p>
+            <div className="error-block">
+              <p>Balances unavailable</p>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => void balances.refetch()}
+              >
+                Try again
+              </button>
+            </div>
           ) : balances.data.length === 0 ? (
             <EmptyState
               icon={<Users size={20} />}

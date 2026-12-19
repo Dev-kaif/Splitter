@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
+import { toast } from 'sonner'
 import { usePayShare } from '../../hooks/useMutations'
 import type { BillShare } from '../../lib/api/types'
 import { formatINRPaise } from '../../lib/money'
@@ -18,18 +19,17 @@ export function PaymentDialog({
 }) {
   const { homeId } = useHousehold()
   const paymentAttemptKey = useRef<string | null>(null)
-  const [error, setError] = useState('')
   const mutation = usePayShare(homeId ?? '')
   const pay = async () => {
     if (!share) return
     paymentAttemptKey.current ??= crypto.randomUUID()
-    setError('')
     try {
       await mutation.mutateAsync({ billId, shareId: share.id, key: paymentAttemptKey.current })
+      toast.success('Payment recorded successfully.')
       paymentAttemptKey.current = null
       onClose()
     } catch (reason) {
-      setError(
+      toast.error(
         reason instanceof Error ? reason.message : 'Payment could not be recorded. Try again.',
       )
     }
@@ -51,11 +51,6 @@ export function PaymentDialog({
         </div>
         <strong>{share ? formatINRPaise(share.amountPaise) : ''}</strong>
       </div>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
       <div className="dialog-actions">
         <button type="button" className="button button-secondary" onClick={onClose}>
           Cancel

@@ -1,12 +1,12 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { useCreateHome } from '../../hooks/useMutations'
 import { useHousehold } from '../HouseholdContext'
 import { Dialog } from './Dialog'
 
 export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('')
-  const [error, setError] = useState('')
   const { selectHome } = useHousehold()
   const navigate = useNavigate()
   const mutation = useCreateHome()
@@ -14,18 +14,18 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
     event.preventDefault()
     const value = name.trim()
     if (!value || value.length > 100) {
-      setError('Enter a household name up to 100 characters.')
+      toast.error('Enter a household name up to 100 characters.')
       return
     }
-    setError('')
     try {
       const home = await mutation.mutateAsync({ name: value })
+      toast.success('Household created. Add the people who share expenses with you.')
       selectHome(home.id)
       setName('')
       onClose()
       await navigate({ to: '/setup' })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not create household.')
+      toast.error(reason instanceof Error ? reason.message : 'Could not create household.')
     }
   }
   return (
@@ -46,11 +46,6 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
             maxLength={100}
           />
         </label>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <button
           type="submit"
           className="button button-primary full-width"

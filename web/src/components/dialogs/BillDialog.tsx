@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { useCreateBill } from '../../hooks/useMutations'
 import type { CreatedBill } from '../../lib/api/types'
 import { parseRupeesToPaise } from '../../lib/money'
@@ -17,29 +18,28 @@ export function BillDialog({
   const { homeId } = useHousehold()
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState('')
-  const [error, setError] = useState('')
   const mutation = useCreateBill(homeId ?? '')
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const cleanTitle = title.trim()
     const paise = parseRupeesToPaise(amount)
     if (!cleanTitle || cleanTitle.length > 160) {
-      setError('Enter a bill title up to 160 characters.')
+      toast.error('Enter a bill title up to 160 characters.')
       return
     }
     if (paise === null) {
-      setError('Enter a positive amount with up to two decimal places.')
+      toast.error('Enter a positive amount with up to two decimal places.')
       return
     }
-    setError('')
     try {
       const bill = await mutation.mutateAsync({ title: cleanTitle, totalPaise: paise })
+      toast.success('Bill created and split between household members.')
       onCreated(bill)
       setTitle('')
       setAmount('')
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not create bill.')
+      toast.error(reason instanceof Error ? reason.message : 'Could not create bill.')
     }
   }
   return (
@@ -74,11 +74,6 @@ export function BillDialog({
           </div>
           <small>Enter rupees and paise, for example 1250.50.</small>
         </label>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <button
           type="submit"
           className="button button-primary full-width"

@@ -1,23 +1,11 @@
-import { useNavigate } from '@tanstack/react-router'
 import { CircleUserRound, LogOut, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
+import { useSignOut } from '../../hooks/useSignOut'
 import { authClient } from '../../lib/auth/client'
 
 export function AccountPage() {
   const session = authClient.useSession()
-  const [error, setError] = useState('')
-  const navigate = useNavigate()
+  const { signOut, isSigningOut } = useSignOut()
   const user = session.data?.user
-  const signOut = async () => {
-    setError('')
-    const result = await authClient.signOut()
-    if (result.error) {
-      setError(result.error.message ?? 'Could not sign out.')
-      return
-    }
-    await navigate({ to: '/' })
-    window.location.reload()
-  }
   return (
     <div className="page-wrap">
       <section className="welcome-row">
@@ -49,14 +37,10 @@ export function AccountPage() {
             type="button"
             className="button button-secondary account-signout"
             onClick={() => void signOut()}
+            disabled={isSigningOut}
           >
             <LogOut size={16} /> Sign out
           </button>
-        )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
         )}
       </section>
       <div className="integration-notice neutral">

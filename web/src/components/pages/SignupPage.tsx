@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -15,15 +16,13 @@ export function SignupPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setError('')
 
     if (password !== confirmPassword) {
-      setError('Those passwords don’t match yet.')
+      toast.error('Those passwords don’t match yet.')
       return
     }
 
@@ -33,18 +32,18 @@ export function SignupPage() {
         name: name.trim(),
         email: email.trim(),
         password,
-        callbackURL: '/dashboard',
       })
 
       if (result.error) {
-        setError(result.error.message || 'We couldn’t create your account. Please try again.')
+        toast.error(result.error.message || 'We couldn’t create your account. Please try again.')
         return
       }
 
+      toast.success('Account created. Welcome to hearth!')
       await refetch()
       await navigate({ to: '/setup' })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to reach the sign-up service.')
+      toast.error(reason instanceof Error ? reason.message : 'Unable to reach the sign-up service.')
     } finally {
       setIsSubmitting(false)
     }
@@ -124,11 +123,6 @@ export function SignupPage() {
                 disabled={isSubmitting}
               />
             </div>
-            {error && (
-              <p className="auth-error" role="alert">
-                {error}
-              </p>
-            )}
             <Button type="submit" className="auth-submit" disabled={isSubmitting}>
               {isSubmitting ? <LoaderCircle className="auth-spinner" /> : null}
               {isSubmitting ? 'Creating account…' : 'Create account'}

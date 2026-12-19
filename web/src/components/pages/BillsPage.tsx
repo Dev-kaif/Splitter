@@ -57,9 +57,7 @@ export function BillsPage() {
       </section>
       {loadError ? (
         <div className="content-card">
-          <p className="form-error" role="alert">
-            {loadError.message}
-          </p>
+          <p>Household unavailable</p>
           <button
             type="button"
             className="button button-secondary"
@@ -109,9 +107,7 @@ export function BillsPage() {
               <p className="loading-copy">Loading bills…</p>
             ) : bills.isError ? (
               <div className="error-block">
-                <p className="form-error" role="alert">
-                  {bills.error.message}
-                </p>
+                <p>Bills unavailable</p>
                 <button
                   type="button"
                   className="button button-secondary"

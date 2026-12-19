@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,32 +14,30 @@ export function LoginPage() {
   const { refetch } = authClient.useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setError('')
     setIsSubmitting(true)
 
     try {
       const result = await authClient.signIn.email({
         email: email.trim(),
         password,
-        callbackURL: '/dashboard',
       })
 
       if (result.error) {
-        setError(
+        toast.error(
           result.error.message || 'We couldn’t sign you in. Check your details and try again.',
         )
         return
       }
 
+      toast.success('Signed in successfully.')
       await refetch()
       await navigate({ to: '/dashboard' })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to reach the sign-in service.')
+      toast.error(reason instanceof Error ? reason.message : 'Unable to reach the sign-in service.')
     } finally {
       setIsSubmitting(false)
     }
@@ -93,11 +92,6 @@ export function LoginPage() {
                 disabled={isSubmitting}
               />
             </div>
-            {error && (
-              <p className="auth-error" role="alert">
-                {error}
-              </p>
-            )}
             <Button type="submit" className="auth-submit" disabled={isSubmitting}>
               {isSubmitting ? <LoaderCircle className="auth-spinner" /> : null}
               {isSubmitting ? 'Signing in…' : 'Sign in'}

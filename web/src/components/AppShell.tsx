@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import {
   Activity,
   Check,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { useState } from 'react'
+import { useSignOut } from '../hooks/useSignOut'
 import { authClient } from '../lib/auth/client'
 import { HomeDialog } from './dialogs/HomeDialog'
 import { useHousehold } from './HouseholdContext'
@@ -35,15 +36,10 @@ export function AppShell() {
   })
 
   const session = authClient.useSession()
-  const navigate = useNavigate()
+  const { signOut, isSigningOut } = useSignOut()
   const { home, homes, homeId, selectHome, isHomesPending } = useHousehold()
   const user = session.data?.user
   const name = user?.name || user?.email || 'Your account'
-
-  const signOut = async () => {
-    await authClient.signOut()
-    await navigate({ to: '/' })
-  }
 
   return (
     <div className="app-shell">
@@ -129,7 +125,12 @@ export function AppShell() {
             <Plus size={18} />
             <span>Create household</span>
           </button>
-          <button type="button" className="profile-chip" onClick={() => void signOut()}>
+          <button
+            type="button"
+            className="profile-chip"
+            onClick={() => void signOut()}
+            disabled={isSigningOut}
+          >
             <span className="profile-avatar">{name.charAt(0).toUpperCase()}</span>
             <span className="profile-copy">
               <b>{name}</b>

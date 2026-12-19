@@ -782,25 +782,6 @@ input::placeholder {
 .success-icon {
   color: #6d956d;
 }
-.form-error,
-.form-success {
-  font-size: 10px;
-  margin: 0;
-  padding: 9px 10px;
-  border-radius: 6px;
-}
-.form-error {
-  background: #fbefed;
-  color: #aa534a;
-}
-.form-success {
-  background: #eef5ed;
-  color: #4e7553;
-}
-.setup-card > .form-error,
-.setup-card > .form-success {
-  margin-left: 36px;
-}
 .setup-continue {
   margin: 17px 0 0 36px;
 }
@@ -1198,9 +1179,6 @@ input::placeholder {
 }
 .account-signout {
   margin-left: auto;
-}
-.account-card .form-error {
-  flex-basis: 100%;
 }
 .sr-only {
   position: absolute;
@@ -2114,16 +2092,6 @@ input::placeholder {
   to {
     transform: rotate(360deg);
   }
-}
-.auth-error {
-  margin: 0;
-  padding: 9px 10px;
-  border: 1px solid #f1d7d3;
-  border-radius: 6px;
-  background: #fcf1ef;
-  color: #a84f46;
-  font-size: 10px;
-  line-height: 1.5;
 }
 .auth-footer-note {
   margin: 16px 0 0;

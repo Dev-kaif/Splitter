@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Check, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { useCreateHome, useCreateMember } from '../../hooks/useMutations'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
@@ -21,43 +22,37 @@ export function SetupPage() {
   } = useHousehold()
   const [homeName, setHomeName] = useState('')
   const [memberName, setMemberName] = useState('')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
   const createHome = useCreateHome()
   const createMemberMutation = useCreateMember(homeId ?? '')
   const submitHome = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const name = homeName.trim()
     if (!name || name.length > 100) {
-      setError('Use a name between 1 and 100 characters.')
+      toast.error('Use a name between 1 and 100 characters.')
       return
     }
-    setError('')
-    setMessage('')
     try {
       const created = await createHome.mutateAsync({ name })
       selectHome(created.id)
       setHomeName('')
-      setMessage('Household created. Add the people who share expenses with you.')
+      toast.success('Household created. Add the people who share expenses with you.')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not create household.')
+      toast.error(reason instanceof Error ? reason.message : 'Could not create household.')
     }
   }
   const submitMember = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const name = memberName.trim()
     if (!name || name.length > 100) {
-      setError('Use a name between 1 and 100 characters.')
+      toast.error('Use a name between 1 and 100 characters.')
       return
     }
-    setError('')
-    setMessage('')
     try {
       await createMemberMutation.mutateAsync({ name })
       setMemberName('')
-      setMessage(`${name} added to ${home?.name}.`)
+      toast.success(`${name} added to ${home?.name}.`)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not add member.')
+      toast.error(reason instanceof Error ? reason.message : 'Could not add member.')
     }
   }
   const loading = isHomesPending || Boolean(homeId && isHomePending)
@@ -91,8 +86,8 @@ export function SetupPage() {
           {loading ? (
             <p className="loading-copy">Loading household…</p>
           ) : loadError ? (
-            <div className="form-error" role="alert">
-              {loadError.message}
+            <div className="error-block">
+              <p>Household unavailable</p>
               <button
                 type="button"
                 className="inline-retry"
@@ -164,16 +159,6 @@ export function SetupPage() {
                 {createMemberMutation.isPending ? 'Adding…' : 'Add member'}
               </button>
             </form>
-          )}
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          {message && (
-            <p className="form-success" role="status">
-              {message}
-            </p>
           )}
           {home && (
             <div className="member-list">
