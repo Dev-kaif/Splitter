@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { CircleDollarSign, Users } from 'lucide-react'
+import { IndianRupee, Users } from 'lucide-react'
 import { useBalances } from '../../hooks/useHouseholdQueries'
-import { formatUSDCents } from '../../lib/money'
+import { formatINRPaise } from '../../lib/money'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
 
@@ -17,7 +17,7 @@ export function BalancesPage() {
     refreshHomes,
   } = useHousehold()
   const balances = useBalances(homeId)
-  const total = balances.data?.reduce((sum, balance) => sum + BigInt(balance.outstandingCents), 0n)
+  const total = balances.data?.reduce((sum, balance) => sum + BigInt(balance.outstandingPaise), 0n)
   const loadingHousehold = isHomesPending || Boolean(homeId && isHomePending)
   const householdError = homesError ?? homeError
 
@@ -36,6 +36,7 @@ export function BalancesPage() {
           {householdError.message}
         </p>
         <button
+          type="button"
           className="button button-secondary"
           onClick={() =>
             void Promise.all([refreshHomes(), homeId ? refreshHome() : Promise.resolve()])
@@ -78,11 +79,11 @@ export function BalancesPage() {
 
       <div className="balance-summary">
         <span className="metric-icon green">
-          <CircleDollarSign size={18} />
+          <IndianRupee size={18} />
         </span>
         <div>
           <span className="metric-label">TOTAL OUTSTANDING</span>
-          <b>{balances.isPending ? '…' : total === undefined ? '—' : formatUSDCents(total)}</b>
+          <b>{balances.isPending ? '…' : total === undefined ? '—' : formatINRPaise(total)}</b>
         </div>
         <small>Sum of unpaid member shares</small>
       </div>
@@ -101,7 +102,11 @@ export function BalancesPage() {
             <p className="form-error" role="alert">
               {balances.error.message}
             </p>
-            <button className="button button-secondary" onClick={() => void balances.refetch()}>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => void balances.refetch()}
+            >
               Try again
             </button>
           </div>
@@ -121,8 +126,8 @@ export function BalancesPage() {
             <div className="balance-row" key={balance.memberId}>
               <span className="member-avatar">{balance.name.charAt(0).toUpperCase()}</span>
               <b>{balance.name}</b>
-              <strong className={balance.outstandingCents ? 'amount-due' : 'amount-clear'}>
-                {formatUSDCents(balance.outstandingCents)}
+              <strong className={balance.outstandingPaise ? 'amount-due' : 'amount-clear'}>
+                {formatINRPaise(balance.outstandingPaise)}
               </strong>
             </div>
           ))

@@ -12,14 +12,14 @@ The frontend uses the backend's confirmed contracts for:
 
 - `POST /api/homes` with `{ name }`, returning `{ id, name }`.
 - `POST /api/homes/:homeId/members` with `{ name }`, returning `{ id, homeId, name, position }`.
-- `POST /api/homes/:homeId/bills` with `{ title, totalCents }`, returning `{ id, homeId, title, totalCents, shares }`.
+- `POST /api/homes/:homeId/bills` with `{ title, totalPaise }`, returning `{ id, homeId, title, totalPaise, shares }`.
 - `POST /api/bills/:billId/shares/:shareId/pay` with an `Idempotency-Key` header.
-- `GET /api/homes/:homeId/balances`, returning `{ balances: [{ memberId, name, outstandingCents }] }`.
+- `GET /api/homes/:homeId/balances`, returning `{ balances: [{ memberId, name, outstandingPaise }] }`.
 - `GET /api/homes`, returning active homes as `{ homes: [{ id, name, createdAt }] }`.
 - `GET /api/homes/:homeId`, returning `{ id, name, createdAt, archivedAt, members: [{ id, name, position, archivedAt }] }`.
-- `GET /api/homes/:homeId/bills`, returning `{ bills: [{ id, title, totalCents, createdAt, shares: [{ id, memberId, memberName, amountCents, paidAt }] }] }`.
+- `GET /api/homes/:homeId/bills`, returning `{ bills: [{ id, title, totalPaise, createdAt, shares: [{ id, memberId, memberName, amountPaise, paidAt }] }] }`.
 
-Bill amounts are entered in dollars and converted to integer cents before submission. The backend owns equal splitting and remainder distribution.
+Bill amounts are entered in rupees and converted to integer paise before submission. The backend owns equal splitting and remainder distribution.
 
 The home selector uses the first active home by default and lets the user switch between homes. Home members, bills, shares, and balances are loaded from the API through TanStack Query. Query caches are in memory only; application records are not written to localStorage.
 

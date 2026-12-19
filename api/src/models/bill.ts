@@ -10,7 +10,7 @@ export const billSchema = new Schema<Bill>(
     homeId: { type: String, required: true, ref: 'Home' },
     ownerId: { type: String, required: true },
     title: { type: String, required: true, trim: true, maxlength: 100 },
-    totalCents: {
+    totalPaise: {
       type: Number,
       required: true,
       min: 1,
@@ -36,11 +36,11 @@ export const billSchema = new Schema<Bill>(
 billSchema.index({ homeId: 1, createdAt: -1 })
 
 billSchema.pre('validate', function () {
-  const totalShares = this.shares.reduce((total, share) => total + share.amountCents, 0)
+  const totalShares = this.shares.reduce((total, share) => total + share.amountPaise, 0)
   const shareIds = new Set(this.shares.map((share) => share.id))
   const memberIds = new Set(this.shares.map((share) => share.memberId))
 
-  if (this.shares.length === 0 || totalShares !== this.totalCents) {
+  if (this.shares.length === 0 || totalShares !== this.totalPaise) {
     this.invalidate('shares', 'A bill must have shares that add up to its total')
   }
 

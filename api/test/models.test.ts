@@ -7,10 +7,10 @@ async function validBill() {
     homeId: 'home-id',
     ownerId: 'owner-id',
     title: 'Electricity',
-    totalCents: 1001,
+    totalPaise: 1001,
     shares: [
-      { id: 'first', memberId: 'a', memberName: 'Asha', amountCents: 501 },
-      { id: 'second', memberId: 'b', memberName: 'Ben', amountCents: 500 },
+      { id: 'first', memberId: 'a', memberName: 'Asha', amountPaise: 501 },
+      { id: 'second', memberId: 'b', memberName: 'Ben', amountPaise: 500 },
     ],
   })
 }
@@ -26,16 +26,16 @@ describe('Mongoose model validation', () => {
     await expect(home.validate()).rejects.toThrow('name')
   })
 
-  it('rejects non-integer cents even for writes outside the API', async () => {
+  it('rejects non-integer paise even for writes outside the API', async () => {
     const bill = await validBill()
-    bill.totalCents = 1000.5
+    bill.totalPaise = 1000.5
 
-    await expect(bill.save()).rejects.toThrow('totalCents')
+    await expect(bill.save()).rejects.toThrow('totalPaise')
   })
 
   it('requires shares to add up to the bill total', async () => {
     const bill = await validBill()
-    bill.totalCents = 1200
+    bill.totalPaise = 1200
 
     await expect(bill.validate()).rejects.toThrow('add up')
   })

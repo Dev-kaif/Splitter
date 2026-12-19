@@ -32,7 +32,7 @@ export type BillShare = {
   id: string
   memberId: string
   memberName: string
-  amountCents: number
+  amountPaise: number
   paidAt: string | null
 }
 
@@ -42,14 +42,14 @@ export type CreatedBill = {
   id: string
   homeId: string
   title: string
-  totalCents: number
+  totalPaise: number
   shares: CreatedBillShare[]
 }
 
 export type BillRecord = {
   id: string
   title: string
-  totalCents: number
+  totalPaise: number
   createdAt: string
   shares: BillShare[]
 }
@@ -57,14 +57,14 @@ export type BillRecord = {
 export type PaidShare = {
   id: string
   memberId: string
-  amountCents: number
+  amountPaise: number
   paidAt: string
 }
 
 export type Balance = {
   memberId: string
   name: string
-  outstandingCents: number
+  outstandingPaise: number
 }
 
 export type HomesResponse = {
@@ -89,5 +89,5 @@ export type CreateMemberInput = {
 
 export type CreateBillInput = {
   title: string
-  totalCents: number
+  totalPaise: number
 }

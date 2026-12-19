@@ -1,15 +1,15 @@
 import { testFetch } from './setup.js'
 
-export type Share = { id: string; memberId: string; amountCents: number; paidAt: string | null }
+export type Share = { id: string; memberId: string; amountPaise: number; paidAt: string | null }
 export type Bill = {
   id: string
   homeId: string
   title: string
-  totalCents: number
+  totalPaise: number
   shares: Share[]
 }
 export type Member = { id: string; homeId: string; name: string }
-export type Balance = { memberId: string; name: string; outstandingCents: number }
+export type Balance = { memberId: string; name: string; outstandingPaise: number }
 
 export async function call<Body = unknown>(
   method: 'GET' | 'POST',
@@ -50,8 +50,8 @@ export async function createHome(memberNames: string[]) {
   return { homeId: home.body.id, members }
 }
 
-export async function createBill(homeId: string, totalCents: number) {
+export async function createBill(homeId: string, totalPaise: number) {
   return call<Bill>('POST', `/api/homes/${homeId}/bills`, {
-    body: { title: 'Electricity', totalCents },
+    body: { title: 'Electricity', totalPaise },
   })
 }

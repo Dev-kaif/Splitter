@@ -1,10 +1,10 @@
 import type { Bill, Share } from '../types.js'
 
-export const publicShare = ({ id, memberId, memberName, amountCents, paidAt }: Share) => ({
+export const publicShare = ({ id, memberId, memberName, amountPaise, paidAt }: Share) => ({
   id,
   memberId,
   memberName,
-  amountCents,
+  amountPaise,
   paidAt,
 })
 
@@ -12,7 +12,7 @@ export const publicBill = (bill: Bill) => ({
   id: bill._id,
   homeId: bill.homeId,
   title: bill.title,
-  totalCents: bill.totalCents,
+  totalPaise: bill.totalPaise,
   createdAt: bill.createdAt,
   shares: bill.shares.map(publicShare),
 })

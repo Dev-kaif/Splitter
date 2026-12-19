@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Check, CircleDollarSign, House, ReceiptText, Users } from 'lucide-react'
+import { ArrowRight, Check, House, IndianRupee, ReceiptText, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Brand } from './Brand'
@@ -11,9 +11,9 @@ const benefits = [
     description: 'Keep the people and shared household expenses in one place.',
   },
   {
-    icon: CircleDollarSign,
+    icon: IndianRupee,
     title: 'A fair split, every time',
-    description: 'Bills are divided evenly, with every cent accounted for.',
+    description: 'Bills are divided evenly, with every paisa accounted for.',
   },
   {
     icon: ReceiptText,
@@ -106,8 +106,8 @@ export function LandingPage() {
               </span>
             </div>
             <div className="art-row">
-              <span className="art-row-icon dollar">
-                <CircleDollarSign size={15} />
+              <span className="art-row-icon rupee">
+                <IndianRupee size={15} />
               </span>
               <span className="art-row-line short" />
               <span className="art-row-check">

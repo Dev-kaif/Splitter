@@ -40,15 +40,15 @@ router.post('/homes/:homeId/bills', async (req, res) => {
         throw new ApiError(422, 'Add at least one active member before creating a bill')
       }
 
-      const { title, totalCents } = parsed.data
+      const { title, totalPaise } = parsed.data
       const bill: Bill = {
         _id: randomUUID(),
         homeId: home._id,
         ownerId: home.ownerId,
         title,
-        totalCents,
+        totalPaise,
         createdAt: new Date().toISOString(),
-        shares: createBillShares(activeMembers, totalCents),
+        shares: createBillShares(activeMembers, totalPaise),
       }
 
       await new BillModel(bill).save({ session })

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCreateBill } from '../../hooks/useMutations'
-import { parseDollarsToCents } from '../../lib/money'
 import type { CreatedBill } from '../../lib/api/types'
+import { parseRupeesToPaise } from '../../lib/money'
 import { useHousehold } from '../HouseholdContext'
 import { Dialog } from './Dialog'
 
@@ -22,18 +22,18 @@ export function BillDialog({
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const cleanTitle = title.trim()
-    const cents = parseDollarsToCents(amount)
+    const paise = parseRupeesToPaise(amount)
     if (!cleanTitle || cleanTitle.length > 160) {
       setError('Enter a bill title up to 160 characters.')
       return
     }
-    if (cents === null) {
+    if (paise === null) {
       setError('Enter a positive amount with up to two decimal places.')
       return
     }
     setError('')
     try {
-      const bill = await mutation.mutateAsync({ title: cleanTitle, totalCents: cents })
+      const bill = await mutation.mutateAsync({ title: cleanTitle, totalPaise: paise })
       onCreated(bill)
       setTitle('')
       setAmount('')
@@ -63,23 +63,27 @@ export function BillDialog({
         <label>
           Total amount
           <div className="money-input">
-            <span>$</span>
+            <span>₹</span>
             <input
               inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              aria-label="Total amount in dollars"
+              aria-label="Total amount in rupees"
             />
           </div>
-          <small>Enter dollars and cents, for example 1250.50.</small>
+          <small>Enter rupees and paise, for example 1250.50.</small>
         </label>
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
-        <button className="button button-primary full-width" disabled={mutation.isPending}>
+        <button
+          type="submit"
+          className="button button-primary full-width"
+          disabled={mutation.isPending}
+        >
           {mutation.isPending ? 'Creating…' : 'Create bill'}
         </button>
       </form>

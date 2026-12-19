@@ -8,17 +8,17 @@ describe('create a bill', () => {
     const bill = await createBill(homeId, 3000)
 
     expect(bill.status).toBe(201)
-    expect(bill.body.shares.map((share) => share.amountCents)).toEqual([1000, 1000, 1000])
+    expect(bill.body.shares.map((share) => share.amountPaise)).toEqual([1000, 1000, 1000])
   })
 
-  it('gives the extra cents to the first members, in the order they were added', async () => {
+  it('gives the extra paise to the first members, in the order they were added', async () => {
     const { homeId, members } = await createHome(['Asha', 'Ben', 'Chitra'])
 
     const bill = await createBill(homeId, 1000)
 
     expect(bill.status).toBe(201)
     expect(bill.body.shares.map((share) => share.memberId)).toEqual(members.map((m) => m.id))
-    expect(bill.body.shares.map((share) => share.amountCents)).toEqual([334, 333, 333])
+    expect(bill.body.shares.map((share) => share.amountPaise)).toEqual([334, 333, 333])
   })
 
   it('always makes the shares add up to the total', async () => {
@@ -26,7 +26,7 @@ describe('create a bill', () => {
 
     const bill = await createBill(homeId, 100001)
 
-    const sum = bill.body.shares.reduce((total, share) => total + share.amountCents, 0)
+    const sum = bill.body.shares.reduce((total, share) => total + share.amountPaise, 0)
     expect(sum).toBe(100001)
   })
 
@@ -35,7 +35,7 @@ describe('create a bill', () => {
 
     const bill = await createBill(homeId, 4999)
 
-    expect(bill.body.shares.map((share) => share.amountCents)).toEqual([4999])
+    expect(bill.body.shares.map((share) => share.amountPaise)).toEqual([4999])
   })
 
   it('starts every share as unpaid', async () => {
@@ -54,11 +54,11 @@ describe('create a bill', () => {
     expect(bill.status).toBe(422)
   })
 
-  it.each([0, -100, 10.5, '1000', null])('rejects the amount %j', async (totalCents) => {
+  it.each([0, -100, 10.5, '1000', null])('rejects the amount %j', async (totalPaise) => {
     const { homeId } = await createHome(['Asha', 'Ben'])
 
     const bill = await call('POST', `/api/homes/${homeId}/bills`, {
-      body: { title: 'Rent', totalCents },
+      body: { title: 'Rent', totalPaise },
     })
 
     expect(bill.status).toBe(422)

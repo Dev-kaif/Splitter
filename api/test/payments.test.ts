@@ -49,7 +49,7 @@ describe('pay a share', () => {
     expect(second.status).toBe(200)
     expect(second.body.paidAt).toBe(first.body.paidAt)
     const outstanding = await balances(homeId)
-    expect(outstanding.body.balances.map((balance) => balance.outstandingCents)).toEqual([0, 500])
+    expect(outstanding.body.balances.map((balance) => balance.outstandingPaise)).toEqual([0, 500])
   })
 
   it('rejects a second payment of an already paid share with a different key', async () => {
@@ -86,8 +86,8 @@ describe('balances', () => {
 
     expect(outstanding.status).toBe(200)
     expect(outstanding.body.balances).toEqual([
-      { memberId: members[0]?.id, name: 'Asha', outstandingCents: 500 },
-      { memberId: members[1]?.id, name: 'Ben', outstandingCents: 500 },
+      { memberId: members[0]?.id, name: 'Asha', outstandingPaise: 500 },
+      { memberId: members[1]?.id, name: 'Ben', outstandingPaise: 500 },
     ])
   })
 
@@ -98,7 +98,7 @@ describe('balances', () => {
 
     const outstanding = await balances(homeId)
 
-    expect(outstanding.body.balances.map((balance) => balance.outstandingCents)).toEqual([150, 650])
+    expect(outstanding.body.balances.map((balance) => balance.outstandingPaise)).toEqual([150, 650])
   })
 
   it('returns 404 when the home does not exist', async () => {
@@ -116,7 +116,7 @@ describe('concurrent payments', () => {
       pay(billId, firstShare.id, crypto.randomUUID()),
     ])
     expect(results.map((result) => result.status).sort()).toEqual([200, 409])
-    expect((await balances(homeId)).body.balances.map((b) => b.outstandingCents)).toEqual([0, 500])
+    expect((await balances(homeId)).body.balances.map((b) => b.outstandingPaise)).toEqual([0, 500])
   })
 
   it('returns the same payment for simultaneous retries', async () => {
@@ -137,7 +137,7 @@ describe('concurrent payments', () => {
     const results = await Promise.all(bill.body.shares.map((s) => pay(bill.body.id, s.id, key)))
     expect(results.map((result) => result.status).sort()).toEqual([200, 409])
     expect(
-      (await balances(homeId)).body.balances.reduce((sum, b) => sum + b.outstandingCents, 0),
+      (await balances(homeId)).body.balances.reduce((sum, b) => sum + b.outstandingPaise, 0),
     ).toBe(50)
   })
 })

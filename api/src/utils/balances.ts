@@ -10,13 +10,13 @@ export function calculateBalances(members: Member[], homeBills: Bill[]) {
       }
 
       const currentBalance = outstandingByMember.get(share.memberId) ?? 0
-      const outstandingCents = currentBalance + share.amountCents
+      const outstandingPaise = currentBalance + share.amountPaise
 
-      if (!Number.isSafeInteger(outstandingCents)) {
+      if (!Number.isSafeInteger(outstandingPaise)) {
         throw new Error('Invalid outstanding balance')
       }
 
-      outstandingByMember.set(share.memberId, outstandingCents)
+      outstandingByMember.set(share.memberId, outstandingPaise)
     }
   }
 
@@ -24,6 +24,6 @@ export function calculateBalances(members: Member[], homeBills: Bill[]) {
   return members.map((member) => ({
     memberId: member.id,
     name: member.name,
-    outstandingCents: outstandingByMember.get(member.id) ?? 0,
+    outstandingPaise: outstandingByMember.get(member.id) ?? 0,
   }))
 }

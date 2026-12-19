@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, CircleDollarSign, Plus, ReceiptText, Sprout, Users } from 'lucide-react'
-import { useBalances } from '../../hooks/useHouseholdQueries'
-import { useBills } from '../../hooks/useHouseholdQueries'
-import { formatUSDCents } from '../../lib/money'
+import { ArrowUpRight, IndianRupee, Plus, ReceiptText, Sprout, Users } from 'lucide-react'
+import { useBalances, useBills } from '../../hooks/useHouseholdQueries'
+import { formatINRPaise } from '../../lib/money'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
 
@@ -32,7 +31,7 @@ export function DashboardPage() {
   const bills = useBills(homeId)
   const balances = useBalances(homeId)
   const totalOwed = balances.data?.reduce(
-    (total, balance) => total + BigInt(balance.outstandingCents),
+    (total, balance) => total + BigInt(balance.outstandingPaise),
     0n,
   )
   const loadingHousehold = isHomesPending || Boolean(homeId && isHomePending)
@@ -63,6 +62,7 @@ export function DashboardPage() {
             {householdError.message}
           </p>
           <button
+            type="button"
             className="button button-secondary"
             onClick={() =>
               void Promise.all([refreshHomes(), homeId ? refreshHome() : Promise.resolve()])
@@ -132,10 +132,10 @@ export function DashboardPage() {
           <span className="metric-label">TOTAL OUTSTANDING</span>
           <div className="metric-main">
             <span className="metric-icon green">
-              <CircleDollarSign size={18} />
+              <IndianRupee size={18} />
             </span>
             <span className="metric-value">
-              {balances.isPending ? '…' : totalOwed === undefined ? '—' : formatUSDCents(totalOwed)}
+              {balances.isPending ? '…' : totalOwed === undefined ? '—' : formatINRPaise(totalOwed)}
             </span>
           </div>
           <p>{balances.isError ? 'Could not load balances' : 'Across household members'}</p>
@@ -182,7 +182,11 @@ export function DashboardPage() {
               <p className="form-error" role="alert">
                 {bills.error.message}
               </p>
-              <button className="button button-secondary" onClick={() => void bills.refetch()}>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => void bills.refetch()}
+              >
                 Try again
               </button>
             </div>
@@ -208,7 +212,7 @@ export function DashboardPage() {
                     <b>{bill.title}</b>
                     <small>{formatDate(bill.createdAt)}</small>
                   </div>
-                  <strong>{formatUSDCents(bill.totalCents)}</strong>
+                  <strong>{formatINRPaise(bill.totalPaise)}</strong>
                 </div>
               ))}
             </div>
@@ -243,8 +247,8 @@ export function DashboardPage() {
                 <div className="balance-row" key={balance.memberId}>
                   <span className="member-avatar">{balance.name.charAt(0).toUpperCase()}</span>
                   <b>{balance.name}</b>
-                  <strong className={balance.outstandingCents ? 'amount-due' : 'amount-clear'}>
-                    {formatUSDCents(balance.outstandingCents)}
+                  <strong className={balance.outstandingPaise ? 'amount-due' : 'amount-clear'}>
+                    {formatINRPaise(balance.outstandingPaise)}
                   </strong>
                 </div>
               ))}

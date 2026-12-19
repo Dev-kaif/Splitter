@@ -9,6 +9,6 @@ export const createMemberSchema = createHomeSchema.strict()
 export const createBillSchema = z
   .object({
     title: z.string().trim().min(1).max(100),
-    totalCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    totalPaise: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   })
   .strict()

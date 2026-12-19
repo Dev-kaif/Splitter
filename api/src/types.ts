@@ -19,7 +19,7 @@ export type Share = {
   id: string
   memberId: string
   memberName: string
-  amountCents: number
+  amountPaise: number
   paidAt: string | null
   idempotencyKey?: string
 }
@@ -29,7 +29,7 @@ export type Bill = {
   homeId: string
   ownerId: string
   title: string
-  totalCents: number
+  totalPaise: number
   createdAt: string
   shares: Share[]
 }

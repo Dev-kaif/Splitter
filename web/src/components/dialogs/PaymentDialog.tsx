@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { usePayShare } from '../../hooks/useMutations'
 import type { BillShare } from '../../lib/api/types'
-import { formatUSDCents } from '../../lib/money'
+import { formatINRPaise } from '../../lib/money'
 import { useHousehold } from '../HouseholdContext'
 import { Dialog } from './Dialog'
 
@@ -49,7 +49,7 @@ export function PaymentDialog({
           <span>Payment for</span>
           <b>{share?.memberName ?? 'Household member'}</b>
         </div>
-        <strong>{share ? formatUSDCents(share.amountCents) : ''}</strong>
+        <strong>{share ? formatINRPaise(share.amountPaise) : ''}</strong>
       </div>
       {error && (
         <p className="form-error" role="alert">
@@ -57,10 +57,11 @@ export function PaymentDialog({
         </p>
       )}
       <div className="dialog-actions">
-        <button className="button button-secondary" onClick={onClose}>
+        <button type="button" className="button button-secondary" onClick={onClose}>
           Cancel
         </button>
         <button
+          type="button"
           className="button button-primary"
           onClick={() => void pay()}
           disabled={mutation.isPending}
