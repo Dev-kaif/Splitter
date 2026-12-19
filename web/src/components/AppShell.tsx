@@ -17,6 +17,7 @@ import { useSignOut } from '../hooks/useSignOut'
 import { authClient } from '../lib/auth/client'
 import { HomeDialog } from './dialogs/HomeDialog'
 import { useHousehold } from './HouseholdContext'
+import { HouseholdSwitcherSkeleton } from './LoadingStates'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +44,7 @@ export function AppShell() {
 
   const session = authClient.useSession()
   const { signOut, isSigningOut } = useSignOut()
-  const { home, homes, homeId, selectHome, isHomesPending } = useHousehold()
+  const { home, homes, homeId, selectHome, isHomesPending, isHomePending } = useHousehold()
   const user = session.data?.user
   const name = user?.name || user?.email || 'Your account'
 
@@ -58,7 +59,9 @@ export function AppShell() {
         </Link>
         <div className="home-switcher">
           <span className="home-avatar">{home?.name.charAt(0).toUpperCase() ?? 'H'}</span>
-          {homes?.length ? (
+          {isHomesPending || isHomePending ? (
+            <HouseholdSwitcherSkeleton />
+          ) : homes?.length ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -69,7 +72,7 @@ export function AppShell() {
                   disabled={isHomesPending}
                 >
                   <span className="home-switcher-copy">
-                    <b>{home?.name ?? 'Loading household…'}</b>
+                    <b>{home?.name ?? 'Choose household'}</b>
                     <small>Active household</small>
                   </span>
                   <ChevronDown size={16} aria-hidden="true" />
@@ -108,8 +111,8 @@ export function AppShell() {
             </DropdownMenu>
           ) : (
             <Link to="/setup" className="home-select-wrap">
-              <b>{isHomesPending ? 'Loading homes…' : 'No household'}</b>
-              <small>{isHomesPending ? 'Your homes' : 'Create a home'}</small>
+              <b>No household</b>
+              <small>Create a home</small>
             </Link>
           )}
         </div>
@@ -167,9 +170,9 @@ export function AppShell() {
             {nav.find((item) => item.to === pathname)?.label ?? 'Bill details'}
           </div>
           <div className="topbar-right">
-            <span className="avatar-button" role="img" aria-label={name}>
+            <div className="avatar-button" role="img" aria-label={name}>
               {name.charAt(0).toUpperCase()}
-            </span>
+            </div>
           </div>
         </header>
         {menuOpen && (

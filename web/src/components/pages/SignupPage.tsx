@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, LoaderCircle } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -124,7 +124,6 @@ export function SignupPage() {
               />
             </div>
             <Button type="submit" className="auth-submit" disabled={isSubmitting}>
-              {isSubmitting ? <LoaderCircle className="auth-spinner" /> : null}
               {isSubmitting ? 'Creating account…' : 'Create account'}
               {!isSubmitting ? <ArrowRight /> : null}
             </Button>

@@ -1,9 +1,9 @@
 import { createRootRoute, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
-import { LoaderCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { AppShell } from '../components/AppShell'
 import { HouseholdProvider } from '../components/HouseholdContext'
+import { AppShellSkeleton } from '../components/LoadingStates'
 import { authClient } from '../lib/auth/client'
 
 export const Route = createRootRoute({
@@ -31,12 +31,7 @@ function RootLayout() {
   }
 
   if (session.isPending) {
-    return (
-      <div className="app-loading" role="status" aria-live="polite">
-        <LoaderCircle className="auth-spinner" />
-        <span>Opening your household…</span>
-      </div>
-    )
+    return <AppShellSkeleton />
   }
 
   if (!session.data?.user) {

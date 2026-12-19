@@ -9,6 +9,7 @@ import { BillDialog } from '../dialogs/BillDialog'
 import { PaymentDialog } from '../dialogs/PaymentDialog'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
+import { BillListSkeleton } from '../LoadingStates'
 
 function displayDate(value: string): string {
   const date = new Date(value.replace(' ', 'T'))
@@ -73,7 +74,7 @@ export function BillsPage() {
         </div>
       ) : loadingHome ? (
         <div className="content-card">
-          <p className="loading-copy">Loading household…</p>
+          <BillListSkeleton />
         </div>
       ) : !home ? (
         <div className="content-card">
@@ -107,7 +108,7 @@ export function BillsPage() {
               </span>
             </div>
             {bills.isPending ? (
-              <p className="loading-copy">Loading bills…</p>
+              <BillListSkeleton />
             ) : bills.isError ? (
               <div className="error-block">
                 <p>Bills unavailable</p>

@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, IndianRupee, Plus, ReceiptText, Sprout, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useBalances, useBills } from '../../hooks/useHouseholdQueries'
 import { formatINRPaise } from '../../lib/money'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
+import { BillListSkeleton, DashboardSkeleton, MemberListSkeleton } from '../LoadingStates'
 
 function formatDate(value: string) {
   const date = new Date(value.replace(' ', 'T'))
@@ -39,11 +41,7 @@ export function DashboardPage() {
   const householdError = homesError ?? homeError
 
   if (loadingHousehold) {
-    return (
-      <div className="page-wrap">
-        <p className="loading-copy">Loading your household…</p>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (householdError) {
@@ -134,9 +132,20 @@ export function DashboardPage() {
             <span className="metric-icon green">
               <IndianRupee size={18} />
             </span>
-            <span className="metric-value">
-              {balances.isPending ? '…' : totalOwed === undefined ? '—' : formatINRPaise(totalOwed)}
-            </span>
+            <div className="metric-value">
+              {balances.isPending ? (
+                <Skeleton
+                  className="h-8 w-28"
+                  role="status"
+                  aria-label="Loading total outstanding"
+                  aria-busy="true"
+                />
+              ) : totalOwed === undefined ? (
+                '—'
+              ) : (
+                formatINRPaise(totalOwed)
+              )}
+            </div>
           </div>
           <p>{balances.isError ? 'Could not load balances' : 'Across household members'}</p>
         </article>
@@ -146,7 +155,7 @@ export function DashboardPage() {
             <span className="metric-icon">
               <Users size={18} />
             </span>
-            <span className="metric-value">{activeMembers.length}</span>
+            <div className="metric-value">{activeMembers.length}</div>
           </div>
           <p>In this household</p>
         </article>
@@ -156,9 +165,18 @@ export function DashboardPage() {
             <span className="metric-icon">
               <ReceiptText size={18} />
             </span>
-            <span className="metric-value">
-              {bills.isPending ? '…' : (bills.data?.length ?? '—')}
-            </span>
+            <div className="metric-value">
+              {bills.isPending ? (
+                <Skeleton
+                  className="h-8 w-16"
+                  role="status"
+                  aria-label="Loading bill count"
+                  aria-busy="true"
+                />
+              ) : (
+                (bills.data?.length ?? '—')
+              )}
+            </div>
           </div>
           <p>{bills.isError ? 'Could not load bills' : 'All time'}</p>
         </article>
@@ -176,7 +194,7 @@ export function DashboardPage() {
             </Link>
           </div>
           {bills.isPending ? (
-            <p className="loading-copy">Loading bills…</p>
+            <BillListSkeleton />
           ) : bills.isError ? (
             <div className="error-block">
               <p>Bills unavailable</p>
@@ -229,7 +247,7 @@ export function DashboardPage() {
             </Link>
           </div>
           {balances.isPending ? (
-            <p className="loading-copy">Loading member balances…</p>
+            <MemberListSkeleton label="Loading member balances" />
           ) : balances.isError ? (
             <div className="error-block">
               <p>Balances unavailable</p>

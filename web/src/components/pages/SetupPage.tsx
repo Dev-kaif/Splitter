@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useCreateHome, useCreateMember } from '../../hooks/useMutations'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
+import { MemberListSkeleton } from '../LoadingStates'
 
 export function SetupPage() {
   const {
@@ -92,7 +93,7 @@ export function SetupPage() {
             </div>
           </div>
           {loading ? (
-            <p className="loading-copy">Loading household…</p>
+            <MemberListSkeleton label="Loading household" />
           ) : loadError ? (
             <div className="error-block">
               <p>Household unavailable</p>

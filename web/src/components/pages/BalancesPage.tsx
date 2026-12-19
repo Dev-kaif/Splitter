@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { IndianRupee, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useBalances } from '../../hooks/useHouseholdQueries'
 import { formatINRPaise } from '../../lib/money'
 import { EmptyState } from '../EmptyState'
 import { useHousehold } from '../HouseholdContext'
+import { BalancesSkeleton, MemberListSkeleton } from '../LoadingStates'
 
 export function BalancesPage() {
   const {
@@ -23,11 +25,7 @@ export function BalancesPage() {
   const householdError = homesError ?? homeError
 
   if (loadingHousehold) {
-    return (
-      <div className="page-wrap">
-        <p className="loading-copy">Loading your household…</p>
-      </div>
-    )
+    return <BalancesSkeleton />
   }
 
   if (householdError) {
@@ -83,7 +81,16 @@ export function BalancesPage() {
         </span>
         <div>
           <span className="metric-label">TOTAL OUTSTANDING</span>
-          <b>{balances.isPending ? '…' : total === undefined ? '—' : formatINRPaise(total)}</b>
+          {balances.isPending ? (
+            <Skeleton
+              className="mt-2 h-7 w-32"
+              role="status"
+              aria-busy="true"
+              aria-label="Loading total outstanding"
+            />
+          ) : (
+            <b>{total === undefined ? '—' : formatINRPaise(total)}</b>
+          )}
         </div>
         <small>Sum of unpaid member shares</small>
       </div>
@@ -96,7 +103,7 @@ export function BalancesPage() {
           </div>
         </div>
         {balances.isPending ? (
-          <p className="loading-copy">Loading member balances…</p>
+          <MemberListSkeleton label="Loading member balances" />
         ) : balances.isError ? (
           <div className="error-block">
             <p>Balances unavailable</p>
