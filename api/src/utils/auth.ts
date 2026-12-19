@@ -1,21 +1,17 @@
-import { betterAuth } from "better-auth";
-import type { Bindings } from "../types";
+import { mongodbAdapter } from '@better-auth/mongo-adapter'
+import { betterAuth } from 'better-auth'
+import { client, db } from '../db.js'
 
-export const createAuth = (env: Bindings) => {
-    return betterAuth({
-        database: env.DB,
-        secret: env.BETTER_AUTH_SECRET,
-        baseURL: env.BETTER_AUTH_URL,
-        emailAndPassword: {
-            enabled: true,
-        },
-    });
-};
+const { BETTER_AUTH_SECRET } = process.env
 
-export type AuthType = {
-    user: typeof auth.$Infer.Session.user | null
-    session: typeof auth.$Infer.Session.session | null
+if (!BETTER_AUTH_SECRET || BETTER_AUTH_SECRET.length < 32) {
+  throw new Error('Set BETTER_AUTH_SECRET (at least 32 characters) in api/.env')
 }
 
-// need a temporary instance just for type inference
-const auth = createAuth({} as Bindings)
+export const auth = betterAuth({
+  database: mongodbAdapter(db, { client }),
+  secret: BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL ?? `http://localhost:${process.env.PORT ?? 8787}`,
+  trustedOrigins: [process.env.FRONTEND_URL ?? 'http://localhost:5173'],
+  emailAndPassword: { enabled: true },
+})

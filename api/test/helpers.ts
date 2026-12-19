@@ -1,4 +1,4 @@
-import { exports } from 'cloudflare:workers'
+import { testFetch } from './setup.js'
 
 export type Share = { id: string; memberId: string; amountCents: number; paidAt: string | null }
 export type Bill = {
@@ -16,7 +16,7 @@ export async function call<Body = unknown>(
   path: string,
   options: { body?: unknown; headers?: Record<string, string> } = {},
 ) {
-  const response = await exports.default.fetch(
+  const response = await testFetch(
     new Request(`http://localhost${path}`, {
       method,
       headers: { 'content-type': 'application/json', ...options.headers },

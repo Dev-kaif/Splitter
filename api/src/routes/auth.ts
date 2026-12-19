@@ -1,12 +1,9 @@
-import { Hono } from 'hono'
-import type { Bindings, Variables } from '../types'
-import { createAuth } from '../utils/auth'
+import { toNodeHandler } from 'better-auth/node'
+import { Router } from 'express'
+import { auth } from '../utils/auth.js'
 
-const router = new Hono<{ Bindings: Bindings; Variables: Variables }>()
+const router = Router()
 
-router.on(['POST', 'GET'], '/*', (c) => {
-    const auth = createAuth(c.env)
-    return auth.handler(c.req.raw)
-})
+router.all('/{*path}', toNodeHandler(auth))
 
 export default router

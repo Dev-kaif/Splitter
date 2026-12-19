@@ -3,4 +3,4 @@ packages:
   - web
 allowBuilds:
   esbuild: true
-  workerd: true
+  mongodb-memory-server: false

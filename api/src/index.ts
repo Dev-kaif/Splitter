@@ -1,43 +1,37 @@
-import { Hono } from 'hono'
-import type { Bindings, Variables } from './types';
-import { cors } from 'hono/cors';
-import { authMiddleware } from './middleware/authorize';
-import auth from './routes/auth'
-import homes from './routes/homes'
-import members from './routes/members'
-import bills from './routes/bills'
-import payments from './routes/payments'
-import balances from './routes/balances'
+import cors from 'cors'
+import express from 'express'
+import { authMiddleware } from './middleware/authorize.js'
+import authRoutes from './routes/auth.js'
+import balancesRoutes from './routes/balances.js'
+import billsRoutes from './routes/bills.js'
+import homesRoutes from './routes/homes.js'
+import membersRoutes from './routes/members.js'
+import paymentsRoutes from './routes/payments.js'
+import { errorHandler, notFoundHandler } from './utils/error-handler.js'
 
-const app = new Hono<{ Bindings: Bindings; Variables: Variables }>({
-    strict: false,
-})
+export function createApp(options: { frontendURL: string }) {
+  const app = express()
 
-app.get('/api/health', (c) => {
-    return c.json({ status: 'ok' })
-})
+  app.use(cors({ origin: options.frontendURL, credentials: true }))
 
-app.use(
-    '*',
-    cors({
-        origin: ['http://localhost:5173'],
-        credentials: false,
-        allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
-    }),
-)
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' })
+  })
 
-app.route('/api/auth/', auth)
+  app.use('/api/auth', authRoutes)
 
-app.use('*', authMiddleware)
+  app.use(express.json({ limit: '100kb' }))
 
-const api = app.basePath('/api')
+  app.use('/api', authMiddleware)
+  app.use('/api', homesRoutes)
+  app.use('/api', membersRoutes)
+  app.use('/api', billsRoutes)
+  app.use('/api', paymentsRoutes)
+  app.use('/api', balancesRoutes)
 
-const routes = [homes, members, bills,payments,balances,] as const
+  app.use(notFoundHandler)
 
-routes.forEach((route) => {
-    api.route('/', route)
-})
+  app.use(errorHandler)
 
-
-export default app
+  return app
+}

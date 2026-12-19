@@ -1,41 +1,15 @@
-import { createMiddleware } from 'hono/factory'
-import type { Bindings, Variables } from '../types'
-import { createAuth } from '../utils/auth'
-import { apiError } from '../utils/validation'
+import { fromNodeHeaders } from 'better-auth/node'
+import type { RequestHandler } from 'express'
+import { auth } from '../utils/auth.js'
+import { ApiError } from '../utils/error-handler.js'
 
-export const authMiddleware = createMiddleware<{
-    Bindings: Bindings
-    Variables: Variables
-}>(async (c, next) => {
+export const authMiddleware: RequestHandler = async (req, res, next) => {
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
 
-    // This binding is supplied only by the Vitest Miniflare configuration.
-    // It is not sourced from a request, and is absent from Wrangler environments.
-    if (c.env.TEST_AUTH_BYPASS === 'true') {
-        c.set('user', {
-            id: 'test-user-id',
-        } as Variables['user'])
+  if (!session) {
+    throw new ApiError(401, 'Unauthorized')
+  }
 
-        c.set('session', {
-            id: 'test-session-id',
-            userId: 'test-user-id',
-        } as Variables['session'])
-
-        await next()
-        return
-    }
-
-    const authInstance = createAuth(c.env)
-
-    const session = await authInstance.api.getSession({
-        headers: c.req.raw.headers,
-    })
-
-    if (!session) {
-        return apiError(c, 401, 'Unauthorized')
-    }
-
-    c.set('user', session.user)
-    c.set('session', session.session)
-
-    await next()
-})
+  res.locals.userId = session.user.id
+  next()
+}

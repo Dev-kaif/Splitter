@@ -107,3 +107,37 @@ describe('balances', () => {
     expect(outstanding.status).toBe(404)
   })
 })
+
+describe('concurrent payments', () => {
+  it('allows one winner for different keys on the same share', async () => {
+    const { homeId, billId, firstShare } = await setup()
+    const results = await Promise.all([
+      pay(billId, firstShare.id, crypto.randomUUID()),
+      pay(billId, firstShare.id, crypto.randomUUID()),
+    ])
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409])
+    expect((await balances(homeId)).body.balances.map((b) => b.outstandingCents)).toEqual([0, 500])
+  })
+
+  it('returns the same payment for simultaneous retries', async () => {
+    const { billId, firstShare } = await setup()
+    const key = crypto.randomUUID()
+    const results = await Promise.all([
+      pay(billId, firstShare.id, key),
+      pay(billId, firstShare.id, key),
+    ])
+    expect(results.map((result) => result.status)).toEqual([200, 200])
+    expect(results[0]?.body).toEqual(results[1]?.body)
+  })
+
+  it('reserves a key for only one share across concurrent payments', async () => {
+    const { homeId } = await createHome(['A', 'B'])
+    const bill = await createBill(homeId, 100)
+    const key = crypto.randomUUID()
+    const results = await Promise.all(bill.body.shares.map((s) => pay(bill.body.id, s.id, key)))
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409])
+    expect(
+      (await balances(homeId)).body.balances.reduce((sum, b) => sum + b.outstandingCents, 0),
+    ).toBe(50)
+  })
+})
