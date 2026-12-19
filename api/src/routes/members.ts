@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { client } from '../db.js'
 import { HomeModel } from '../models/home.js'
 import { ApiError } from '../utils/error-handler.js'
+import { normalizeMemberName } from '../utils/member-name.js'
 import { createMemberSchema } from '../utils/validation.js'
 
 const router = Router()
@@ -14,6 +15,8 @@ router.post('/homes/:homeId/members', async (req, res) => {
     throw new ApiError(400, 'Invalid member name')
   }
 
+  const normalizedName = normalizeMemberName(parsed.data.name)
+
   const member = await client.withSession((session) =>
     session.withTransaction(async () => {
       const home = await HomeModel.findOne({
@@ -24,6 +27,14 @@ router.post('/homes/:homeId/members', async (req, res) => {
 
       if (!home) {
         throw new ApiError(404, 'Home not found')
+      }
+
+      const nameExists = home.members.some(
+        (member) => normalizeMemberName(member.name) === normalizedName,
+      )
+
+      if (nameExists) {
+        throw new ApiError(409, 'A member with this name already exists in this household')
       }
 
       const member = {
