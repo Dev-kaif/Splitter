@@ -9,4 +9,4 @@ Run `pnpm dev` from the repository root to start both packages. If the Express A
 - `src/hooks` and `src/lib/api` cover queries, mutations, search, and payment retries.
 - `src/styles.css`, `src/ledger.css`, and `src/motion.css` contain the shared styles, ledger layouts, and motion rules.
 
-Use `pnpm --filter bill-splitter-web typecheck` or `pnpm --filter bill-splitter-web build` to check just this package. For Cloudflare Pages, the [deployment section](../README.md#deployment) explains how the optional API proxy connects the built frontend to Express.
+Use `pnpm --filter bill-splitter-web typecheck` or `pnpm --filter bill-splitter-web build` to check just this package. See the [deployment section](../README.md#deployment) for the Vercel and Cloudflare Pages API proxies.
