@@ -2,9 +2,9 @@ import { Link } from '@tanstack/react-router'
 import { Plus, ReceiptText, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useBills } from '../../hooks/useHouseholdQueries'
+import { useBillPages } from '../../hooks/useHouseholdQueries'
 import { useRowReveal } from '../../hooks/useLedgerMotion'
-import { matchesLedgerSearch, useLedgerSearch } from '../../hooks/useLedgerSearch'
+import { useLedgerSearch } from '../../hooks/useLedgerSearch'
 import { useLedgerPayments } from '../../hooks/useLedgerPayments'
 import { useMobileLayout } from '../../hooks/useMobileLayout'
 import type { BillRecord } from '../../lib/api/types'
@@ -15,6 +15,7 @@ import { useHousehold } from '../HouseholdContext'
 import { Avatar, Filters, LoadError, MoneyText, Progress, StatusPill } from '../Ledger'
 import { LedgerCheckmark } from '../LedgerCheckmark'
 import { LedgerSearch } from '../LedgerSearch'
+import { LoadMoreRows } from '../LoadMoreRows'
 import { BillListSkeleton } from '../LoadingStates'
 
 const filters = ['All', 'Pending', 'Settled'] as const
@@ -165,25 +166,21 @@ function BillDetails({ bill }: { bill: BillRecord }) {
 
 export function BillsPage() {
   const household = useHousehold()
-  const bills = useBills(household.homeId)
   const [filter, setFilter] = useState<(typeof filters)[number]>('All')
   const [selection, setSelection] = useState<string>()
   const [addOpen, setAddOpen] = useState(false)
   const [sheet, setSheet] = useState(false)
   const mobile = useMobileLayout()
   const search = useLedgerSearch()
+  const bills = useBillPages(household.homeId, filter, search.query)
+  const filtered = filter !== 'All' || Boolean(search.query)
   const billList = useRef<HTMLElement>(null)
   const loading =
     household.isHomesPending ||
     household.isHomePending ||
     Boolean(household.home && bills.isPending)
   useRowReveal(billList, loading)
-  const allBills = bills.data ?? []
-  const visible = allBills.filter(
-    (bill) =>
-      matchesLedgerSearch(bill.title, search.query) &&
-      (filter === 'All' || (settledCount(bill) === bill.shares.length) === (filter === 'Settled')),
-  )
+  const visible = bills.data?.pages.flatMap((page) => page.bills) ?? []
   const selected = visible.find((bill) => bill.id === selection) ?? visible[0]
   const grouped = new Map<string, BillRecord[]>()
   for (const bill of visible) {
@@ -202,10 +199,16 @@ export function BillsPage() {
           <h1>Bills</h1>
           <Filters values={filters} value={filter} onChange={setFilter} />
         </div>
-        {allBills.length > 0 && (
-          <LedgerSearch label="Search bills" resultCount={visible.length} {...search} />
+        {household.home && (
+          <LedgerSearch
+            label="Search bills"
+            resultCount={visible.length}
+            hasMore={bills.hasNextPage}
+            {...search}
+            pending={search.pending || loading}
+          />
         )}
-        {household.homesError || household.homeError || bills.isError ? (
+        {household.homesError || household.homeError || bills.isLoadingError ? (
           <LoadError
             retry={() => {
               void household.refreshHomes()
@@ -217,7 +220,7 @@ export function BillsPage() {
           />
         ) : loading ? (
           <BillListSkeleton />
-        ) : !allBills.length ? (
+        ) : !visible.length && !filtered ? (
           <section className="ledger-card ledger-bills-empty">
             {!household.activeMembers.length ? (
               <>
@@ -345,6 +348,15 @@ export function BillsPage() {
               })}
             </section>
           ))
+        )}
+        {bills.hasNextPage && (
+          <LoadMoreRows
+            label="Load more bills"
+            loading={bills.isFetchingNextPage}
+            failed={bills.isFetchNextPageError}
+            paused={bills.isFetching && !bills.isFetchingNextPage}
+            onLoad={() => void bills.fetchNextPage({ cancelRefetch: false })}
+          />
         )}
       </section>
       <BillDialog key={household.homeId} open={addOpen} onClose={() => setAddOpen(false)} />

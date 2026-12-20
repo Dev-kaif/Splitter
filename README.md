@@ -84,7 +84,11 @@ Vite uses a fixed port of `5173` and proxies `/api` to port `8787`. If you chang
 | **Add bill**                  | Enter a title and rupee amount, then choose Everyone or search for specific members. The preview shows each share, including uneven paise splits.                                                                                                                   |
 | **People**                    | Add one name or paste multiple names separated by commas. Search by name or filter by who owes money. Select a member to see only the bills they share. Rename members or archive them after confirmation to exclude them from future bills and keep their history. |
 
-Bills and People search the data already loaded for the selected household. Results update 320 ms after typing stops. On narrow screens, the sidebar becomes a drawer and bill details open in a full screen sheet. Lists show loading placeholders, and motion respects the device’s reduced motion setting.
+**Bills** fetches 20 at a time. Search and status filters cover the whole household, including bills you haven’t loaded yet. **People** shows 25 members at first, and **Recent activity** shows 8 entries. All three lists reveal more as you scroll and offer a **Load more** button.
+
+People searches the household data already loaded in the browser. Home and People still fetch the full ledger for totals, payment actions, and member history. Showing fewer rows there reduces the work the browser does when it first draws the list.
+
+Search updates 320 ms after typing stops. On narrow screens, the sidebar becomes a drawer and bill details open in a full screen sheet. Lists show loading placeholders, and motion respects the device’s reduced motion setting.
 
 ## Architecture
 
@@ -137,6 +141,8 @@ Older single payments that were already undone before full response caching was 
 ## API routes
 
 Application routes require a Better Auth session. Missing sessions return `401`. A resource that is missing or belongs to another account returns `404` on owner-scoped requests. Ledger errors use a JSON `error` field.
+
+The bills endpoint accepts `limit` to return one page. See [Bill pagination](api/README.md#bill-pagination) for search, filters, and cursor handling.
 
 | Method    | Route                                    | Request or behavior                                                                |
 | --------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -248,7 +254,7 @@ In the Pages project’s **Production** settings, add `API_ORIGIN` as a text var
 
 #### Deploy updates
 
-Start from the repository root.
+Deploy the Railway API first when releasing the paginated Bills page. Then start the frontend deployment from the repository root.
 
 ```bash
 pnpm --filter bill-splitter-web build

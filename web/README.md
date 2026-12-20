@@ -9,4 +9,6 @@ Run `pnpm dev` from the repository root to start both packages. If the Express A
 - `src/hooks` and `src/lib/api` cover queries, mutations, search, and payment retries.
 - `src/styles.css`, `src/ledger.css`, and `src/motion.css` contain the shared styles, ledger layouts, and motion rules.
 
-Use `pnpm --filter bill-splitter-web typecheck` or `pnpm --filter bill-splitter-web build` to check just this package. See the [deployment section](../README.md#deployment) for the Vercel and Cloudflare Pages API proxies.
+Bills requests 20 records at a time. The API handles title search and status filters. People and Recent activity show 25 members and 8 events at first, then reveal more from the ledger already loaded in the browser. All three lists also have a **Load more** button.
+
+Use `pnpm --filter bill-splitter-web typecheck` or `pnpm --filter bill-splitter-web build` to check just this package. See the [deployment guide](../README.md#deployment) for the Cloudflare Pages proxy and the rollout order.

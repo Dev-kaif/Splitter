@@ -72,7 +72,8 @@ export function testFetch(request: Request) {
   const headers = new Headers(request.headers)
   headers.set('cookie', sessionCookie)
 
-  const url = `${baseURL}${new URL(request.url).pathname}`
+  const { pathname, search } = new URL(request.url)
+  const url = `${baseURL}${pathname}${search}`
   return fetch(new Request(url, new Request(request, { headers })))
 }
 

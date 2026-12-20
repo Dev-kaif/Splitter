@@ -56,6 +56,23 @@ Bill creation returns `201` and the bill with its shares. Batch pay and single U
 
 Ledger errors use `{ error: string }`. An absent session returns `401`. Missing or inaccessible ledger records return `404`. Examples of `409` include duplicate member names or a batch that mixes paid and pending shares. A malformed batch or missing required key returns `400`. Invalid bill details and conflicting key reuse return `422`.
 
+### Bill pagination
+
+`GET /api/homes/:homeId/bills` without query parameters returns `{ bills }` for the full household ledger. Add `limit` to request a page.
+
+| Parameter | Value                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `limit`   | Required for pagination. An integer from 1 to 50.                                                  |
+| `filter`  | `All` (default), `Pending`, or `Settled`. A pending bill has at least one unpaid share above zero. |
+| `search`  | Optional title substring. Matching ignores case and normalizes Unicode and whitespace.             |
+| `cursor`  | Omit for the first page. For later pages, pass the previous response’s `nextCursor` unchanged.     |
+
+```http
+GET /api/homes/<household-id>/bills?limit=20&filter=Pending&search=electricity
+```
+
+Each page returns `{ bills, nextCursor }`. Bills include their shares and sort newest first, using the bill ID to break timestamp ties. Search and status filters apply before the page limit. Keep the same household, filter, and search when reusing a cursor. A `null` cursor means there are no more results. Invalid page options or cursors return `400`.
+
 ## Transactions and retries
 
 - **Splits and membership.** [`src/routes/bills.ts`](src/routes/bills.ts) increments the household revision and inserts the bill in one transaction. [`src/routes/members.ts`](src/routes/members.ts) updates the same household document when adding, renaming or archiving members. Concurrent writes are resolved at that document, keeping active membership and insertion order consistent with the new bill.

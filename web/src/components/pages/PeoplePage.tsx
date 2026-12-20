@@ -21,6 +21,7 @@ import { HouseholdNameSuggestions } from '../HouseholdNameSuggestions'
 import { useHousehold } from '../HouseholdContext'
 import { Avatar, Filters, LoadError, MoneyText, StatusPill } from '../Ledger'
 import { LedgerSearch } from '../LedgerSearch'
+import { LoadMoreRows, useVisibleRows } from '../LoadMoreRows'
 import { MemberListSkeleton } from '../LoadingStates'
 import {
   DropdownMenu,
@@ -192,6 +193,11 @@ export function PeoplePage() {
     if (filter === 'Settled') return pending === 0n
     return true
   })
+  const memberRows = useVisibleRows(
+    visibleMembers.length,
+    25,
+    JSON.stringify([homeId, filter, search.query]),
+  )
   const selectedEntry =
     visibleMembers.find(({ member }) => member.id === selected) ?? visibleMembers[0]
   const memberHistory = selectedEntry
@@ -418,86 +424,91 @@ export function PeoplePage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {visibleMembers.map(({ member, paid, pending }) => {
-                          const isSelected = selectedEntry?.member.id === member.id
-                          const hasDuplicateName =
-                            (nameCounts.get(normalizeMemberName(member.name)) ?? 0) > 1
+                        {visibleMembers
+                          .slice(0, memberRows.count)
+                          .map(({ member, paid, pending }) => {
+                            const isSelected = selectedEntry?.member.id === member.id
+                            const hasDuplicateName =
+                              (nameCounts.get(normalizeMemberName(member.name)) ?? 0) > 1
 
-                          return (
-                            <tr
-                              data-reveal-row
-                              className={isSelected ? 'is-selected' : ''}
-                              key={member.id}
-                            >
-                              <td>
-                                <button
-                                  type="button"
-                                  className="ledger-person-select"
-                                  aria-pressed={isSelected}
-                                  onClick={() => {
-                                    openMember(member.id)
-                                    setRename(undefined)
-                                  }}
-                                >
-                                  <Avatar id={member.id} name={member.name} />
-                                  <span className="ledger-person-name">{member.name}</span>
-                                  {hasDuplicateName && (
-                                    <span className="ledger-duplicate-pill">Same name</span>
+                            return (
+                              <tr
+                                data-reveal-row
+                                className={isSelected ? 'is-selected' : ''}
+                                key={member.id}
+                              >
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="ledger-person-select"
+                                    aria-pressed={isSelected}
+                                    onClick={() => {
+                                      openMember(member.id)
+                                      setRename(undefined)
+                                    }}
+                                  >
+                                    <Avatar id={member.id} name={member.name} />
+                                    <span className="ledger-person-name">{member.name}</span>
+                                    {hasDuplicateName && (
+                                      <span className="ledger-duplicate-pill">Same name</span>
+                                    )}
+                                    {member.archivedAt && (
+                                      <span className="ledger-archived-label">Removed</span>
+                                    )}
+                                  </button>
+                                </td>
+                                <td>{paid > 0n ? <MoneyText value={paid} /> : '—'}</td>
+                                <td className={pending > 0n ? 'has-pending' : ''}>
+                                  {pending > 0n ? <MoneyText value={pending} /> : '—'}
+                                </td>
+                                <td className="ledger-member-status">
+                                  <StatusPill settled={pending === 0n}>
+                                    {pending > 0n ? 'Pending' : 'Settled'}
+                                  </StatusPill>
+                                </td>
+                                <td className="ledger-person-actions">
+                                  {!member.archivedAt && !household.home?.archivedAt && (
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          className="ledger-member-action-trigger"
+                                          aria-label={`Actions for ${member.name}`}
+                                        >
+                                          <MoreHorizontal aria-hidden="true" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="w-40">
+                                        <DropdownMenuItem
+                                          onSelect={() => {
+                                            openMember(member.id)
+                                            setRename({ id: member.id, name: member.name })
+                                          }}
+                                        >
+                                          <Pencil aria-hidden="true" /> Rename
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          variant="destructive"
+                                          onSelect={() => {
+                                            setSelected(member.id)
+                                            setRemove(member)
+                                          }}
+                                        >
+                                          <UserRoundX aria-hidden="true" /> Remove
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
                                   )}
-                                  {member.archivedAt && (
-                                    <span className="ledger-archived-label">Removed</span>
-                                  )}
-                                </button>
-                              </td>
-                              <td>{paid > 0n ? <MoneyText value={paid} /> : '—'}</td>
-                              <td className={pending > 0n ? 'has-pending' : ''}>
-                                {pending > 0n ? <MoneyText value={pending} /> : '—'}
-                              </td>
-                              <td className="ledger-member-status">
-                                <StatusPill settled={pending === 0n}>
-                                  {pending > 0n ? 'Pending' : 'Settled'}
-                                </StatusPill>
-                              </td>
-                              <td className="ledger-person-actions">
-                                {!member.archivedAt && !household.home?.archivedAt && (
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        className="ledger-member-action-trigger"
-                                        aria-label={`Actions for ${member.name}`}
-                                      >
-                                        <MoreHorizontal aria-hidden="true" />
-                                      </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-40">
-                                      <DropdownMenuItem
-                                        onSelect={() => {
-                                          openMember(member.id)
-                                          setRename({ id: member.id, name: member.name })
-                                        }}
-                                      >
-                                        <Pencil aria-hidden="true" /> Rename
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        variant="destructive"
-                                        onSelect={() => {
-                                          setSelected(member.id)
-                                          setRemove(member)
-                                        }}
-                                      >
-                                        <UserRoundX aria-hidden="true" /> Remove
-                                      </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
-                                )}
-                              </td>
-                            </tr>
-                          )
-                        })}
+                                </td>
+                              </tr>
+                            )
+                          })}
                       </tbody>
                     </table>
+                    {memberRows.hasMore && (
+                      <LoadMoreRows label="Load more members" onLoad={memberRows.loadMore} />
+                    )}
                   </div>
                 )}
               </section>

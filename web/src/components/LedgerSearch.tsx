@@ -10,6 +10,7 @@ export function LedgerSearch({
   pending,
   query,
   resultCount,
+  hasMore = false,
   update,
   setComposing,
 }: {
@@ -18,6 +19,7 @@ export function LedgerSearch({
   pending: boolean
   query: string
   resultCount: number
+  hasMore?: boolean
   update: (value: string) => void
   setComposing: (composing: boolean) => void
 }) {
@@ -71,7 +73,7 @@ export function LedgerSearch({
         {pending
           ? 'Updating results'
           : query
-            ? `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`
+            ? `${resultCount} ${resultCount === 1 ? 'result' : 'results'}${hasMore ? ' loaded' : ''}`
             : ''}
       </span>
     </search>

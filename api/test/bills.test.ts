@@ -1,5 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { call, createBill, createHome } from './helpers'
+import { type Bill, call, createBill, createHome } from './helpers'
+
+it('pages bills with tied timestamps and applies search and status before the limit', async () => {
+  const { homeId } = await createHome(['Asha'])
+  const path = `/api/homes/${homeId}/bills`
+  const created = []
+  for (const title of ['Rent', 'Water   Ａ', 'Water B', 'Water C']) {
+    const result = await call<Bill>('POST', path, { body: { title, totalPaise: 100 } })
+    expect(result.status).toBe(201)
+    created.push(result.body)
+  }
+  const { db } = await import('../src/db.js')
+  await db
+    .collection('bills')
+    .updateMany({ homeId }, { $set: { createdAt: '2026-01-01T00:00:00.000Z' } })
+  const paid = created.find((bill) => bill.title === 'Water B')
+  const share = paid?.shares[0]
+  if (!paid || !share) throw new Error('Expected a bill to pay')
+  const payment = await call('POST', `/api/bills/${paid.id}/shares/${share.id}/pay`, {
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  })
+  expect(payment.status).toBe(200)
+
+  type Page = { bills: Bill[]; nextCursor: string | null }
+  const first = await call<Page>('GET', `${path}?limit=1&filter=Pending&search=water`)
+  expect(first.status).toBe(200)
+  expect(first.body.bills).toHaveLength(1)
+  expect(first.body.nextCursor).toBeTruthy()
+  const second = await call<Page>(
+    'GET',
+    `${path}?limit=1&filter=Pending&search=water&cursor=${first.body.nextCursor}`,
+  )
+  expect(second.status).toBe(200)
+  expect(second.body.nextCursor).toBeNull()
+  expect([...first.body.bills, ...second.body.bills].map((bill) => bill.title).sort()).toEqual([
+    'Water   Ａ',
+    'Water C',
+  ])
+  const settled = await call<Page>('GET', `${path}?limit=1&filter=Settled&search=water`)
+  expect(settled.body.bills.map((bill) => bill.id)).toEqual([paid.id])
+  const normalized = await call<Page>('GET', `${path}?limit=1&search=water%20a`)
+  expect(normalized.body.bills.map((bill) => bill.title)).toEqual(['Water   Ａ'])
+  expect((await call('GET', `${path}?limit=1&cursor=invalid`)).status).toBe(400)
+})
 
 describe('create a bill', () => {
   it('splits an even amount equally', async () => {

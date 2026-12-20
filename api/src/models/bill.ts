@@ -33,7 +33,7 @@ export const billSchema = new Schema<Bill>(
   },
 )
 
-billSchema.index({ homeId: 1, createdAt: -1 })
+billSchema.index({ homeId: 1, createdAt: -1, _id: -1 })
 
 billSchema.pre('validate', function () {
   const totalShares = this.shares.reduce((total, share) => total + share.amountPaise, 0)

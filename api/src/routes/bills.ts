@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import type { ClientSession } from 'mongodb'
+import type { QueryFilter } from 'mongoose'
+import { z } from 'zod'
 import { inTransaction } from '../db.js'
 import { BillModel } from '../models/bill.js'
 import { HomeModel } from '../models/home.js'
@@ -12,6 +14,26 @@ import { createBillShares } from '../utils/split.js'
 import { createBillSchema } from '../utils/validation.js'
 
 const router = Router()
+const billOrder = { createdAt: -1, _id: -1 } as const
+const pageQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(50),
+  filter: z.enum(['All', 'Pending', 'Settled']).default('All'),
+  search: z.string().max(2000).default(''),
+  cursor: z.string().max(256).optional(),
+})
+const cursorSchema = z.tuple([z.iso.datetime(), z.string().min(1).max(100)])
+
+function readBillCursor(value: string) {
+  try {
+    return cursorSchema.parse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')))
+  } catch {
+    throw new ApiError(400, 'Invalid bill cursor')
+  }
+}
+
+function normalizeTitle(value: string) {
+  return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+}
 
 router.post('/homes/:homeId/bills', async (req, res) => {
   const parsed = createBillSchema.safeParse(req.body)
@@ -75,7 +97,7 @@ router.post('/homes/:homeId/bills', async (req, res) => {
 })
 
 router.get('/homes/:homeId/bills', async (req, res) => {
-  const home = await HomeModel.findOne({
+  const home = await HomeModel.exists({
     _id: req.params.homeId,
     ownerId: String(res.locals.userId),
   })
@@ -84,11 +106,55 @@ router.get('/homes/:homeId/bills', async (req, res) => {
     throw new ApiError(404, 'Home not found')
   }
 
-  const homeBills = await BillModel.find({ homeId: home._id })
-    .sort({ createdAt: -1, _id: -1 })
-    .lean()
+  const criteria: QueryFilter<Bill> = { homeId: home._id }
+  if (!Object.keys(req.query).length) {
+    const bills = await BillModel.find(criteria).sort(billOrder).lean()
+    res.json({ bills: bills.map(publicBill) })
+    return
+  }
 
-  res.json({ bills: homeBills.map(publicBill) })
+  const parsed = pageQuery.safeParse(req.query)
+  if (!parsed.success) throw new ApiError(400, 'Invalid bill page options')
+  const { limit, filter, search, cursor } = parsed.data
+  if (cursor) {
+    const [createdAt, id] = readBillCursor(cursor)
+    criteria.$or = [{ createdAt: { $lt: createdAt } }, { createdAt, _id: { $lt: id } }]
+  }
+  const outstanding = { $elemMatch: { paidAt: null, amountPaise: { $gt: 0 } } }
+  if (filter === 'Pending') criteria.shares = outstanding
+  if (filter === 'Settled') criteria.shares = { $not: outstanding }
+
+  const query = normalizeTitle(search)
+  if (query) {
+    // Search only titles until we have enough matches, then fetch those bills and their shares.
+    const matchingIds: string[] = []
+    const titles = BillModel.find(criteria).select('title').sort(billOrder).lean().cursor()
+    try {
+      for await (const bill of titles) {
+        if (normalizeTitle(bill.title).includes(query)) matchingIds.push(bill._id)
+        if (matchingIds.length > limit) break
+      }
+    } finally {
+      await titles.close()
+    }
+    if (!matchingIds.length) {
+      res.json({ bills: [], nextCursor: null })
+      return
+    }
+    criteria._id = { $in: matchingIds }
+  }
+
+  const bills = await BillModel.find(criteria)
+    .sort(billOrder)
+    .limit(limit + 1)
+    .lean()
+  const page = bills.slice(0, limit)
+  const last = page.at(-1)
+  const nextCursor =
+    last && bills.length > limit
+      ? Buffer.from(JSON.stringify([last.createdAt, last._id])).toString('base64url')
+      : null
+  res.json({ bills: page.map(publicBill), nextCursor })
 })
 
 export default router

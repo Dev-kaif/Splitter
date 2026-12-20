@@ -11,6 +11,7 @@ import { BillDialog } from '../dialogs/BillDialog'
 import { useHousehold } from '../HouseholdContext'
 import { Avatar, LoadError, MoneyText } from '../Ledger'
 import { LedgerCheckmark } from '../LedgerCheckmark'
+import { LoadMoreRows, useVisibleRows } from '../LoadMoreRows'
 import { DashboardSkeleton } from '../LoadingStates'
 
 function relativeTime(date: string) {
@@ -237,7 +238,8 @@ function RecentActivity({
   const activityList = useRef<HTMLElement>(null)
   useRowReveal(activityList)
   const currentIds = new Set(rows.map(({ id }) => id))
-  const latest = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8)
+  const activityRows = useVisibleRows(rows.length, 8, '')
+  const latest = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, activityRows.count)
   const visible = useRowPresence(
     latest.map((entry) => ({ id: entry.id, entry })),
     (entry) => Boolean(entry.paymentEventId && !currentIds.has(entry.id)),
@@ -292,6 +294,9 @@ function RecentActivity({
             </div>
           </div>
         ))}
+        {activityRows.hasMore && (
+          <LoadMoreRows label="Load more activity" onLoad={activityRows.loadMore} />
+        )}
       </section>
     </section>
   )
