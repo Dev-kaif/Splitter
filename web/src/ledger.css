@@ -1339,6 +1339,15 @@
   background: #2f5d4a;
   color: white;
 }
+.app-shell .sidebar-add[data-needs-members]:disabled,
+.mobile-menu-drawer .mobile-add-bill[data-needs-members]:disabled {
+  border: 1px dashed #c9c0ac;
+  background: #eeeadd;
+  color: #45514a;
+  box-shadow: none;
+  font-weight: 700;
+  opacity: 1;
+}
 .mobile-nav-links,
 .mobile-menu-footer {
   display: grid;

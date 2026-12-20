@@ -44,6 +44,7 @@ export function AppShell() {
   const user = session.data?.user
   const name = user?.name || user?.email || 'Your account'
   const hasNoHouseholds = !isHomesPending && homes?.length === 0
+  const needsMembers = Boolean(home) && !isHomePending && activeMembers.length === 0
 
   if (hasNoHouseholds && pathname !== '/people') {
     return <Navigate to="/people" replace />
@@ -169,6 +170,7 @@ export function AppShell() {
         </div>
         <Button
           className="sidebar-add button-primary"
+          data-needs-members={needsMembers || undefined}
           disabled={!activeMembers.length || Boolean(home?.archivedAt)}
           onClick={() => setBillOpen(true)}
         >
@@ -251,6 +253,7 @@ export function AppShell() {
                   </label>
                   <Button
                     className="mobile-add-bill"
+                    data-needs-members={needsMembers || undefined}
                     disabled={!activeMembers.length || Boolean(home?.archivedAt)}
                     onClick={() => {
                       setMenuOpen(false)
