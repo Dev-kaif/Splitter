@@ -24,10 +24,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          '--normal-bg': 'var(--popover)',
-          '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
-          '--border-radius': 'var(--radius)',
+          '--normal-bg': '#1e2a24',
+          '--normal-bg-hover': '#32443a',
+          '--normal-text': '#fff',
+          '--normal-border': '#41534a',
+          '--normal-border-hover': '#62796c',
+          '--border-radius': '14px',
         } as React.CSSProperties
       }
       toastOptions={{

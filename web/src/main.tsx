@@ -25,7 +25,14 @@ createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
-      <Toaster theme="light" position="top-right" richColors closeButton />
+      <Toaster
+        theme="dark"
+        position="bottom-right"
+        offset={{ right: 24, bottom: 24 }}
+        mobileOffset={{ right: 24, bottom: 24 }}
+        gap={8}
+        closeButton
+      />
     </QueryClientProvider>
   </StrictMode>,
 )
