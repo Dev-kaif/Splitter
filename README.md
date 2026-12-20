@@ -16,6 +16,7 @@ Record Asha’s payment. Home now shows ₹666.66 still to collect.
 
 ## Contents
 
+- [Demo](#demo)
 - [Run locally](#run-locally)
 - [How the ledger works](#how-the-ledger-works)
 - [Architecture](#architecture)
@@ -24,6 +25,14 @@ Record Asha’s payment. Home now shows ₹666.66 still to collect.
 - [API routes](#api-routes)
 - [Development commands](#development-commands)
 - [Deployment](#deployment)
+
+## Demo
+
+[Watch the 20-second product demo](public/HearthLaunch.mp4) to see a household get set up, split its first bill, and record payments.
+
+![Hearth landing page](public/Landing.png)
+
+![Hearth dashboard showing collection totals, outstanding shares, and recent activity](public/Dashboard.png)
 
 ## Run locally
 
