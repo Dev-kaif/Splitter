@@ -632,11 +632,6 @@ export function PeoplePage() {
                         </Button>
                       </div>
                     ) : null}
-                    {!selectedMemberHasBills && !selectedEntry.member.archivedAt && (
-                      <p className="ledger-member-safe-remove">
-                        Safe to remove: {selectedEntry.member.name} has no payment history.
-                      </p>
-                    )}
                   </div>
                 </aside>
               )}

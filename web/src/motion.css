@@ -23,23 +23,19 @@
   }
 
   /* Radix uses separate enter and exit keyframes to keep portals mounted through exit. */
-  :where(:root[data-input-mode='pointer']) [data-slot='dialog-overlay'][data-state='open'] {
+  [data-slot='dialog-overlay'][data-state='open'] {
     animation: overlay-enter var(--motion-enter) var(--motion-ease-out) both;
   }
 
-  :where(:root[data-input-mode='pointer']) [data-slot='dialog-overlay'][data-state='closed'] {
+  [data-slot='dialog-overlay'][data-state='closed'] {
     animation: overlay-exit var(--motion-exit) var(--motion-ease-out) both;
   }
 
-  :where(:root[data-input-mode='pointer'])
-    [data-slot='dialog-content'][data-state='open']:where(
-      :not(.mobile-menu-drawer, .ledger-sheet)
-    ) {
+  [data-slot='dialog-content'][data-state='open']:where(:not(.mobile-menu-drawer, .ledger-sheet)) {
     animation: surface-enter var(--motion-enter) var(--motion-ease-out) both;
   }
 
-  :where(:root[data-input-mode='pointer'])
-    [data-slot='dialog-content'][data-state='closed']:where(
+  [data-slot='dialog-content'][data-state='closed']:where(
       :not(.mobile-menu-drawer, .ledger-sheet)
     ) {
     animation: surface-exit var(--motion-exit) var(--motion-ease-out) both;

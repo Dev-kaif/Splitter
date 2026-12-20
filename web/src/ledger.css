@@ -660,6 +660,11 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.ledger-member-table tbody tr {
+  position: relative;
+  isolation: isolate;
+}
+.ledger-member-table tbody tr:hover,
 .ledger-member-table tbody tr.is-selected {
   background: #f2f7f3;
 }
@@ -676,6 +681,11 @@
   background: transparent;
   color: inherit;
   text-align: left;
+}
+.ledger-person-select::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 .ledger-person-select .ledger-avatar {
   width: 40px;
@@ -704,6 +714,8 @@
   text-align: right;
 }
 .ledger-member-action-trigger {
+  position: relative;
+  z-index: 1;
   min-height: 36px;
   border-radius: 10px;
   background: transparent;
@@ -716,6 +728,11 @@
   gap: 14px;
   overflow: hidden;
   padding: 20px 24px;
+}
+.ledger-member-detail:has(.ledger-member-history.is-empty) {
+  align-self: start;
+  min-height: 0;
+  max-height: none;
 }
 .ledger-member-detail-heading {
   display: flex;
@@ -770,34 +787,31 @@
   padding-inline-end: 14px;
 }
 .ledger-member-history.is-empty {
-  display: flex;
+  flex: none;
   overflow: visible;
-  padding: 0;
+  padding-inline-end: 0;
 }
 .ledger-member-no-bills {
   display: grid;
-  min-height: 280px;
-  flex: 1;
-  align-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: 8px;
   border: 1px dashed #d8d2c5;
   border-radius: 18px;
-  padding: 24px;
+  padding: 16px;
   text-align: center;
 }
 .ledger-member-no-bills-icon {
   display: grid;
-  width: 66px;
-  height: 66px;
+  width: 44px;
+  height: 44px;
   place-items: center;
-  border-radius: 20px;
+  border-radius: 14px;
   background: #e4f2e9;
   color: #2f5d4a;
 }
 .ledger-member-no-bills-icon svg {
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
 }
 .ledger-member-no-bills h3,
 .ledger-member-no-bills p {
@@ -805,19 +819,21 @@
 }
 .ledger-member-no-bills h3 {
   color: #1e2a24;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 750;
+  overflow-wrap: anywhere;
 }
 .ledger-member-no-bills p {
   max-width: 320px;
   color: #5f6862;
+  font-size: 13px;
   line-height: 1.4;
 }
 .ledger-member-no-bills-action {
-  min-height: 52px;
+  min-height: 44px;
   margin-top: 4px;
   border-radius: 12px;
-  padding-inline: 22px;
+  padding-inline: 16px;
   background: #2f5d4a;
   color: white;
 }
@@ -853,15 +869,6 @@
 }
 .ledger-member-controls {
   flex: none;
-}
-.ledger-member-controls > p {
-  margin: 0 0 8px;
-  color: #5f6862;
-  font-size: 12px;
-}
-.ledger-member-controls > .ledger-member-safe-remove {
-  margin: 10px 0 0;
-  text-align: center;
 }
 .ledger-member-control-button {
   flex: 1;
