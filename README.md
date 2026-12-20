@@ -28,7 +28,7 @@ Record Asha’s payment. Home now shows ₹666.66 still to collect.
 
 ## Demo
 
-[Watch the 20-second product demo](public/HearthLaunch.mp4) to see a household get set up, split its first bill, and record payments.
+[Watch the 20-second product demo](https://drive.google.com/file/d/1hyOwcS9QnSoLx1F64PgVhMhkcE9Ozvqj/view?usp=sharing) to see a household get set up, split its first bill, and record payments.
 
 ![Hearth landing page](public/Landing.png)
 
