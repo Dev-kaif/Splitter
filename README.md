@@ -174,8 +174,94 @@ The test runner starts a temporary MongoDB replica set and uses a real Better Au
 
 ## Deployment
 
-Build from the workspace root with `pnpm build`. Run the API with `pnpm --filter bill-splitter-api start` and provide the environment variables listed above. Serve `web/dist` with a fallback to `index.html` for client routes. Forward `/api` to Express ahead of that fallback, including cookies and request headers. For a same-origin setup, set `BETTER_AUTH_URL` and `FRONTEND_URL` to the app’s public origin. Keep the MongoDB connection string and auth secret on the API host.
+[Hearth runs at hearth.devkaif.in](https://hearth.devkaif.in). Railway hosts the API, and Cloudflare Pages hosts the frontend and forwards `/api` requests to Railway. Deploy both services from your local checkout using their CLIs. GitHub integration is optional.
 
-For Vercel, set the project’s Root Directory to `web` and set `API_ORIGIN` in the Vercel build environment to the Express service’s HTTPS origin, such as `https://api.example.com`. [`web/vercel.ts`](web/vercel.ts) forwards `/api` requests to Express and supports refreshing frontend routes directly. On the Express host, set `BETTER_AUTH_URL` and `FRONTEND_URL` to the public Vercel frontend origin. After deploying, check `/api/health` on that frontend origin to verify the rewrite.
+### Backend on Railway
 
-For Cloudflare Pages, the repository includes an optional proxy in [`web/functions/api/[[path]].ts`](web/functions/api/%5B%5Bpath%5D%5D.ts). Set its runtime `API_ORIGIN` to the Express service’s HTTPS origin without a path. [`web/public/_routes.json`](web/public/_routes.json) limits function requests to `/api`, leaving the frontend assets on Pages.
+#### Initial setup
+
+Install the Railway CLI on macOS and sign in.
+
+```bash
+brew install railway
+railway login
+```
+
+From the repository root, create a project and an empty API service.
+
+```bash
+railway init
+railway add --service Splitter
+```
+
+Set these values in the Railway service settings. The root directory gives the build access to the pnpm workspace and lockfile.
+
+| Setting          | Value                                   |
+| ---------------- | --------------------------------------- |
+| Root Directory   | `/`                                     |
+| Build Command    | `pnpm --filter bill-splitter-api build` |
+| Start Command    | `pnpm --filter bill-splitter-api start` |
+| Healthcheck Path | `/api/health`                           |
+
+Set the production variables on the `Splitter` service.
+
+| Variable             | Value                                                 |
+| -------------------- | ----------------------------------------------------- |
+| `MONGODB_URI`        | Your production MongoDB replica set connection string |
+| `MONGODB_DB`         | `hearth`                                              |
+| `BETTER_AUTH_SECRET` | A generated secret of at least 32 characters          |
+| `BETTER_AUTH_URL`    | `https://hearth.devkaif.in`                           |
+| `FRONTEND_URL`       | `https://hearth.devkaif.in`                           |
+
+The API listens on the `PORT` Railway supplies. Both URL variables use the public frontend origin because browsers reach the API through the Pages proxy.
+
+Deploy the API and generate its public HTTPS domain. Use that domain for the frontend’s `API_ORIGIN`.
+
+```bash
+railway up --service Splitter
+railway domain --service Splitter
+```
+
+#### Deploy updates
+
+From the repository root, run the following.
+
+```bash
+railway up --service Splitter
+```
+
+If this checkout needs to be linked, run `railway link` and select the existing project and production environment first. See the [Railway CLI deployment guide](https://docs.railway.com/cli/deploying).
+
+### Frontend on Cloudflare Pages
+
+#### Initial setup
+
+Install Wrangler, sign in, and create the Pages project.
+
+```bash
+npm install -g wrangler
+wrangler login
+wrangler pages project create hearth --production-branch master
+```
+
+In the Pages project’s **Production** settings, add `API_ORIGIN` as a text variable under **Variables and secrets**. Use the Railway service’s public HTTPS origin without a path, such as `https://<railway-api-domain>`.
+
+#### Deploy updates
+
+Start from the repository root.
+
+```bash
+pnpm --filter bill-splitter-web build
+cd web
+wrangler pages deploy dist --project-name hearth --branch master
+```
+
+**Run Wrangler from `web/`.** It looks for `functions/` relative to the working directory. Running `wrangler pages deploy web/dist` from the repository root uploads the static site without the [API proxy](web/functions/api/%5B%5Bpath%5D%5D.ts). See the [Cloudflare Pages Functions setup guide](https://developers.cloudflare.com/pages/functions/get-started/).
+
+### Verify deployment
+
+```bash
+curl https://hearth.devkaif.in/api/health
+```
+
+The response should be `{"status":"ok"}`. If you get the Hearth HTML page, check that Wrangler deployed from `web/` and included the Pages Function.
