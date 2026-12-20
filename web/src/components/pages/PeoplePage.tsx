@@ -14,6 +14,7 @@ import type { HomeMember } from '../../lib/api/types'
 import { authClient } from '../../lib/auth/client'
 import { totalsByMember } from '../../lib/ledger'
 import { formatINRPaise } from '../../lib/money'
+import { hasInvalidNameStart } from '../../lib/name-validation'
 import { BillDialog } from '../dialogs/BillDialog'
 import { Dialog } from '../dialogs/Dialog'
 import { HouseholdNameSuggestions } from '../HouseholdNameSuggestions'
@@ -41,7 +42,8 @@ function NoHouseholdSetup({ userName }: { userName: string }) {
   const createHome = useCreateHome()
   const [name, setName] = useState('')
   const cleanName = name.trim()
-  const validName = cleanName.length > 0 && cleanName.length <= 100
+  const invalidStart = hasInvalidNameStart(name)
+  const validName = cleanName.length > 0 && cleanName.length <= 100 && !invalidStart
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,8 +80,15 @@ function NoHouseholdSetup({ userName }: { userName: string }) {
           maxLength={100}
           placeholder="e.g. Flat 4B"
           value={name}
+          aria-invalid={invalidStart || undefined}
+          aria-describedby={invalidStart ? 'household-name-error' : undefined}
           onChange={(event) => setName(event.target.value)}
         />
+        {invalidStart && (
+          <small id="household-name-error" className="ledger-rename-error" role="alert">
+            Household names must start with a letter.
+          </small>
+        )}
         <HouseholdNameSuggestions name={name} onSelect={setName} disabled={createHome.isPending} />
         <Button
           type="submit"
@@ -156,8 +165,12 @@ export function PeoplePage() {
     enteredNames.add(normalizedName)
     return false
   })
+  const invalidStart = cleanNames.some(hasInvalidNameStart)
   const validName =
-    cleanNames.length > 0 && cleanNames.every((memberName) => memberName.length <= 100)
+    cleanNames.length > 0 &&
+    !invalidStart &&
+    cleanNames.every((memberName) => memberName.length <= 100)
+  const invalidRenameStart = rename ? hasInvalidNameStart(rename.name) : false
   const duplicateRename = Boolean(
     rename &&
     household.members.some(
@@ -229,6 +242,10 @@ export function PeoplePage() {
 
   async function addYourself() {
     if (!homeId || household.home?.archivedAt || isAddingNames || addMember.isPending) return
+    if (hasInvalidNameStart(selfName)) {
+      toast.error('Member names must start with a letter. Enter a name in the member form.')
+      return
+    }
     setIsAddingNames(true)
     try {
       const member = await addMember.mutateAsync({ name: selfName })
@@ -292,8 +309,14 @@ export function PeoplePage() {
                 maxLength={1000}
                 placeholder="Type a name, e.g. “Riya”"
                 onChange={(event) => setName(event.target.value)}
-                aria-describedby={duplicate && !isAddingNames ? 'duplicate-name' : undefined}
-                aria-invalid={duplicate || undefined}
+                aria-describedby={
+                  invalidStart
+                    ? 'member-name-error'
+                    : duplicate && !isAddingNames
+                      ? 'duplicate-name'
+                      : undefined
+                }
+                aria-invalid={invalidStart || duplicate || undefined}
               />
               <Button
                 type="submit"
@@ -308,10 +331,17 @@ export function PeoplePage() {
                   </>
                 )}
               </Button>
-              {duplicate && !isAddingNames && (
-                <p id="duplicate-name" role="alert">
-                  Each member name must be unique within this household.
+              {invalidStart ? (
+                <p id="member-name-error" role="alert">
+                  Each member name must start with a letter.
                 </p>
+              ) : (
+                duplicate &&
+                !isAddingNames && (
+                  <p id="duplicate-name" role="alert">
+                    Each member name must be unique within this household.
+                  </p>
+                )
               )}
               {members.length === 0 && (
                 <small className="ledger-member-form-tip">
@@ -561,7 +591,12 @@ export function PeoplePage() {
                         className="ledger-rename-form"
                         onSubmit={(event) => {
                           event.preventDefault()
-                          if (rename.name.trim() && !duplicateRename && !updateMember.isPending) {
+                          if (
+                            rename.name.trim() &&
+                            !invalidRenameStart &&
+                            !duplicateRename &&
+                            !updateMember.isPending
+                          ) {
                             updateMember.mutate({
                               id: selectedEntry.member.id,
                               name: rename.name.trim(),
@@ -574,19 +609,21 @@ export function PeoplePage() {
                           id="rename-member"
                           value={rename.name}
                           maxLength={100}
-                          aria-invalid={duplicateRename || undefined}
-                          aria-describedby={duplicateRename ? 'rename-duplicate-name' : undefined}
+                          aria-invalid={invalidRenameStart || duplicateRename || undefined}
+                          aria-describedby={
+                            invalidRenameStart || duplicateRename
+                              ? 'rename-member-error'
+                              : undefined
+                          }
                           onChange={(event) =>
                             setRename({ id: selectedEntry.member.id, name: event.target.value })
                           }
                         />
-                        {duplicateRename && (
-                          <p
-                            id="rename-duplicate-name"
-                            className="ledger-rename-error"
-                            role="alert"
-                          >
-                            A member with this name already exists in this household.
+                        {(invalidRenameStart || duplicateRename) && (
+                          <p id="rename-member-error" className="ledger-rename-error" role="alert">
+                            {invalidRenameStart
+                              ? 'Member names must start with a letter.'
+                              : 'A member with this name already exists in this household.'}
                           </p>
                         )}
                         <div className="ledger-actions">
@@ -594,7 +631,10 @@ export function PeoplePage() {
                             type="submit"
                             className="ledger-member-control-button ledger-member-control-primary"
                             disabled={
-                              !rename.name.trim() || duplicateRename || updateMember.isPending
+                              !rename.name.trim() ||
+                              invalidRenameStart ||
+                              duplicateRename ||
+                              updateMember.isPending
                             }
                           >
                             Save

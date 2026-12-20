@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCreateHome } from '../../hooks/useMutations'
+import { hasInvalidNameStart } from '../../lib/name-validation'
 import { HouseholdNameSuggestions } from '../HouseholdNameSuggestions'
 import { useHousehold } from '../HouseholdContext'
 import { Dialog } from './Dialog'
@@ -14,14 +15,15 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const navigate = useNavigate()
   const mutation = useCreateHome()
   const cleanName = name.trim()
-  const isNameValid = cleanName.length > 0 && cleanName.length <= 100
+  const invalidStart = hasInvalidNameStart(name)
+  const isNameValid = cleanName.length > 0 && cleanName.length <= 100 && !invalidStart
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (mutation.isPending) return
 
     if (!isNameValid) {
-      toast.error('Enter a household name up to 100 characters.')
+      toast.error('Enter a household name that starts with a letter and has up to 100 characters.')
       return
     }
     try {
@@ -54,7 +56,14 @@ export function HomeDialog({ open, onClose }: { open: boolean; onClose: () => vo
           placeholder="e.g. Maple Street Flat"
           maxLength={100}
           required
+          aria-invalid={invalidStart || undefined}
+          aria-describedby={invalidStart ? 'new-household-name-error' : undefined}
         />
+        {invalidStart && (
+          <small id="new-household-name-error" className="ledger-rename-error" role="alert">
+            Household names must start with a letter.
+          </small>
+        )}
         <HouseholdNameSuggestions name={name} onSelect={setName} disabled={mutation.isPending} />
         <Button
           type="submit"

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCreateBill } from '../../hooks/useMutations'
 import { formatINRPaise, parseRupeesToPaise } from '../../lib/money'
+import { hasInvalidNameStart } from '../../lib/name-validation'
 import { useHousehold } from '../HouseholdContext'
 import { Avatar } from '../Ledger'
 import { Dialog } from './Dialog'
@@ -38,10 +39,12 @@ function BillForm({ onClose }: { onClose: () => void }) {
   const selectedShares = new Map(
     selected.map((member, index) => [member.id, base + (index < remainder ? 1 : 0)]),
   )
+  const invalidTitleStart = hasInvalidNameStart(title)
   const valid = Boolean(
     homeId &&
     title.trim() &&
     title.trim().length <= 100 &&
+    !invalidTitleStart &&
     count > 0 &&
     total !== null &&
     total > 0,
@@ -104,8 +107,15 @@ function BillForm({ onClose }: { onClose: () => void }) {
         placeholder="Electricity"
         value={title}
         maxLength={100}
+        aria-invalid={invalidTitleStart || undefined}
+        aria-describedby={invalidTitleStart ? 'bill-title-error' : undefined}
         onChange={(event) => setTitle(event.target.value)}
       />
+      {invalidTitleStart && (
+        <small id="bill-title-error" className="ledger-rename-error" role="alert">
+          Bill titles must start with a letter.
+        </small>
+      )}
 
       <div className="bill-split-label">
         <strong>Split between</strong>
