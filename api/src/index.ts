@@ -8,11 +8,12 @@ import homesRoutes from './routes/homes.js'
 import membersRoutes from './routes/members.js'
 import paymentsRoutes from './routes/payments.js'
 import { errorHandler, notFoundHandler } from './utils/error-handler.js'
+import { normalizeOrigin } from './utils/origin.js'
 
 export function createApp(options: { frontendURL: string }) {
   const app = express()
 
-  app.use(cors({ origin: options.frontendURL, credentials: true }))
+  app.use(cors({ origin: normalizeOrigin(options.frontendURL), credentials: true }))
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' })
