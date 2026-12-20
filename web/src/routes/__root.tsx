@@ -48,7 +48,7 @@ function RootLayout() {
   }
 
   if (session.isPending) {
-    return <AppShellSkeleton />
+    return <AppShellSkeleton pathname={pathname} />
   }
 
   if (!session.data?.user) {

@@ -16,7 +16,7 @@ import { Avatar, Filters, LoadError, MoneyText, Progress, StatusPill } from '../
 import { LedgerCheckmark } from '../LedgerCheckmark'
 import { LedgerSearch } from '../LedgerSearch'
 import { LoadMoreRows } from '../LoadMoreRows'
-import { BillListSkeleton } from '../LoadingStates'
+import { BillDetailSkeleton, BillListSkeleton, SearchPlaceholder } from '../LoadingStates'
 
 const filters = ['All', 'Pending', 'Settled'] as const
 const settledCount = (bill: BillRecord) =>
@@ -192,14 +192,14 @@ export function BillsPage() {
   }
   return (
     <div
-      className={`ledger-page ledger-grid ledger-bills-grid${visible.length ? '' : ' is-empty'}`}
+      className={`ledger-page ledger-grid ledger-bills-grid${visible.length || loading ? '' : ' is-empty'}`}
     >
       <section ref={billList} className="ledger-bill-list">
         <div className="ledger-heading">
           <h1>Bills</h1>
           <Filters values={filters} value={filter} onChange={setFilter} />
         </div>
-        {household.home && (
+        {household.home ? (
           <LedgerSearch
             label="Search bills"
             resultCount={visible.length}
@@ -207,7 +207,9 @@ export function BillsPage() {
             {...search}
             pending={search.pending || loading}
           />
-        )}
+        ) : loading ? (
+          <SearchPlaceholder />
+        ) : null}
         {household.homesError || household.homeError || bills.isLoadingError ? (
           <LoadError
             retry={() => {
@@ -360,6 +362,7 @@ export function BillsPage() {
         )}
       </section>
       <BillDialog key={household.homeId} open={addOpen} onClose={() => setAddOpen(false)} />
+      {loading && !selected && <BillDetailSkeleton />}
       {selected &&
         (mobile ? (
           <Dialog

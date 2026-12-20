@@ -2273,6 +2273,21 @@
 .ledger-people-page > .ledger-search {
   margin-bottom: 0;
 }
+.ledger-skeleton-list,
+.ledger-skeleton-card :is(.ledger-scroll-list, .ledger-member-history) {
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .ledger-skeleton-detail {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .ledger-waiting-row > .ledger-skeleton-action {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
 .ledger-bills-empty > [data-variant='outline'],
 .ledger-people-filter-empty > [data-variant='outline'] {
   min-height: 44px;

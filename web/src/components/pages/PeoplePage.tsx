@@ -22,7 +22,7 @@ import { useHousehold } from '../HouseholdContext'
 import { Avatar, Filters, LoadError, MoneyText, StatusPill } from '../Ledger'
 import { LedgerSearch } from '../LedgerSearch'
 import { LoadMoreRows, useVisibleRows } from '../LoadMoreRows'
-import { MemberListSkeleton } from '../LoadingStates'
+import { PeopleSkeleton } from '../LoadingStates'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -277,7 +277,7 @@ export function PeoplePage() {
           }}
         />
       ) : loading ? (
-        <MemberListSkeleton />
+        <PeopleSkeleton />
       ) : !household.home ? (
         <NoHouseholdSetup userName={selfName} />
       ) : (

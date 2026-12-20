@@ -7,6 +7,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-slot='skeleton'] {
+    animation: skeleton-pulse 1.8s ease-in-out 180ms infinite;
+  }
+
   :where(:root[data-input-mode='pointer']) [data-slot='button'] {
     transition: scale var(--motion-fast) var(--motion-ease-out);
   }
@@ -89,6 +93,12 @@
   :where([data-slot='skeleton'], [data-slot='button']) {
     animation: none;
     transition: none;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.72;
   }
 }
 
